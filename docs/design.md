@@ -44,6 +44,6 @@ A useful first test is to ask someone who logs expenses manually to record a var
 
 ## Preview evidence
 
-The browser comparison showed nine states at 390 × 844. All three save and undo cycles changed the sample total from ₹380 to ₹620 and back. A correction from 29 to 240 using Backspace and a change from UPI to Cash kept the amount intact in Counter. The Figma import returned a board of editable frames. Its final rendering and native prototype links could not be checked. Run the Android checks above once the chosen design has been built.
+The browser comparison showed nine states at 390 × 844. All three save and undo cycles changed the sample total from ₹380 to ₹620 and back. A correction from 29 to 240 using Backspace and a change from UPI to Cash kept the amount intact in Counter. Figma confirmed the board import. Its final rendering and native prototype links could not be checked. See [the Android verification notes](grove.md#android-verification) for the implemented flow.
 
 The browser comparison uses the DM Sans and DM Serif Text Italic files from the supplied APK, Lucide 1.8.0 icons and a generated landscape. Font and icon licenses live alongside the preview.

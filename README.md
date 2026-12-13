@@ -2,7 +2,13 @@
 
 An offline Android expense tracker. Open the keypad, type an amount and save. Cointrack keeps the last expense category and payment method visible so both are easy to change.
 
-[Full design in Figma](https://www.figma.com/design/xh4NjfCkaPDxqZunPN3gI1?node-id=5-2) · [Grove reference](docs/grove.md) · [Original APK findings](docs/baseline.md) · [Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
+<p>
+  <img src="docs/grove/verified/start.png" width="30%" alt="Today in Night mode with ₹380 spent and a pinned lunch" />
+  <img src="docs/grove/verified/entry.png" width="30%" alt="Keypad ready to save ₹240 for Dining out via UPI" />
+  <img src="docs/grove/verified/day-saved.png" width="30%" alt="Daylight on Android 15 after recording the first expense in an empty ledger" />
+</p>
+
+[Full design in Figma](https://www.figma.com/design/xh4NjfCkaPDxqZunPN3gI1?node-id=5-2) · [Compare Grove with Android](docs/grove/compare.html) · [Verification notes](docs/grove.md) · [Original APK findings](docs/baseline.md) · [Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
 
 ## First purchase
 
@@ -38,4 +44,4 @@ The backup format uses a versioned header and random per-file salt and nonce. It
 
 ## Design references
 
-Open [the 40-screen atlas](docs/grove/index.html) from a local checkout. The [original three-way comparison](docs/preview/index.html) is interactive with fictional data. [Design notes](docs/design.md) explain the research and assumptions. DM Sans, DM Serif Text and Lucide licenses are bundled in [app assets](app/src/main/assets/licenses). The two landscapes were generated for this project.
+Open [the 40-screen atlas](docs/grove/index.html) or the [side-by-side comparison](docs/grove/compare.html) in a browser from a local checkout. Switch between Today, Entry and Saved to inspect the selected design beside the Compose rendering. The [original three-way comparison](docs/preview/index.html) is interactive with fictional data. [Design notes](docs/design.md) explain the research and assumptions. DM Sans, DM Serif Text and Lucide licenses are bundled in [app assets](app/src/main/assets/licenses). The two landscapes were generated for this project.

@@ -30,3 +30,21 @@ Measured from the independent selection at 390 × 844, excluding system bars. Th
 - Undo a save. Expect ₹380 again. A repeated purchase requires review before it is added.
 - Refuse a refund larger than the remaining expense. Block deletion that would orphan refunds. Treat a reimbursement as reduced spending and income as a separate flow.
 - Keep a past budget when starting a new limit next month. No ledger, account or network is required on first launch.
+
+## Android verification
+
+The [Android checks for 626046a](https://github.com/G-aUr-aV/expense-tracker/actions/runs/49096932830) passed on 13 December 2026. Six unit tests and four Compose tests ran without skips. A clean Android 15 emulator recorded a purchase, reopened it after a force-stop, repeated it and undid the repeat. Local lint reported zero errors and two SDK version warnings. This build uses SDK 36.
+
+Open [the comparison](grove/compare.html) locally and select **Today**, **Entry** or **Saved**. The left side uses the original Grove design source. The right side uses the Android view rendered at 390 × 844 using Robolectric native graphics. Both show fictional numbers. These are view captures without Android system bars.
+
+The daily total changes from ₹380 to ₹620 and the month from ₹8,620 to ₹8,860. The Android keypad keeps the four rows, Save button and editable suggestions in the same positions. The title has a chevron for switching to income. The app hides Settings during entry, preserves the capitalization of the saved merchant and uses a larger tap area for Undo. Android and browser font rendering differ slightly.
+
+The [small phone check](grove/verified/compact.png) uses a 320 × 560 dp window at 150% text size. The landscape gives way to the draft, with an independently scrollable area above the keys. [Daylight entry](grove/verified/day-entry.png) and [the first save](grove/verified/day-saved.png) show an Android 15 emulator with system bars and a fresh ledger.
+
+### Reproduce
+
+1. On an x86-64 Linux host with the [build dependencies](../README.md#build-and-check), run `./gradlew testDebugUnitTest lintDebug assembleDebug`. Inspect `app/build/reports/grove` and `app/build/reports/tests/testDebugUnitTest/index.html`.
+2. For a clean install on a spare emulator, follow the README and choose INR. Enter ₹240, save, then force-stop and reopen the app. Expect one ₹240 purchase. Tap **Repeat Dining out → Save ₹240 → Undo**. Expect the total to return to ₹240.
+3. Set a ₹200 Dining out limit for the current month. In **Review → Categories → Dining out**, open the purchase and record a ₹60 refund. In Budgets, compare [₹40 over](grove/verified/over.png) with [₹20 left](grove/verified/adjusted.png).
+
+The app stores entries locally. Before moving any real records, try creating and restoring a disposable backup in a separate test installation. A restore replaces the current ledger. The tests cover archive validation and file contents. Physical phone behavior, accessibility with TalkBack, cloud document providers and original Cointrack backup compatibility remain unverified.

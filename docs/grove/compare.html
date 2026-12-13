@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grove · Android comparison</title>
+    <link rel="stylesheet" href="../preview/style.css" />
+    <style>
+      body.capture {
+        width: auto;
+        background: #e7eae2;
+        color: #132f25;
+      }
+      main {
+        margin: 0 auto;
+        max-width: 884px;
+        padding: 24px 20px;
+      }
+      header,
+      nav,
+      .pair {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      header {
+        margin-bottom: 22px;
+      }
+      header h1 {
+        font-size: 36px;
+        font-weight: 400;
+        letter-spacing: -1px;
+      }
+      header p {
+        max-width: 450px;
+        font-size: 15px;
+        color: #4d6156;
+      }
+      nav {
+        justify-content: flex-start;
+        margin: 16px 0 18px;
+        gap: 6px;
+      }
+      nav button {
+        padding: 12px 19px;
+        border-radius: 14px;
+        background: #d6dfd2;
+        min-height: 48px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      nav button[aria-pressed="true"] {
+        color: #effbd8;
+        background: #103729;
+      }
+      .pair {
+        align-items: flex-start;
+        gap: 24px;
+      }
+      section {
+        max-width: 390px;
+        width: 100%;
+      }
+      h2 {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 10px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #target {
+        transform-origin: top left;
+      }
+      #sample {
+        overflow: hidden;
+      }
+      footer {
+        margin: 24px 0;
+        line-height: 1.5;
+        color: #46564b;
+      }
+      @media (max-width: 849px) {
+        main {
+          max-width: 430px;
+          padding: 20px 10px;
+        }
+        nav button {
+          padding: 9px 13px;
+        }
+      }
+    </style>
+  </head>
+  <body class="capture">
+    <main>
+      <header>
+        <h1><i>Cointrack · Grove</i></h1>
+        <p>
+          Original selection and native Android rendering at 390 × 844. Both use sample data for Sunday, 13
+          December.
+        </p>
+      </header>
+      <nav aria-label="Step"><button>Today</button><button>Entry</button><button>Saved</button></nav>
+      <div class="pair">
+        <section>
+          <h2>Selected design</h2>
+          <div id="sample"><article inert class="phone grove" id="target"></article></div>
+        </section>
+        <section>
+          <h2>Android · Compose</h2>
+          <img id="native" width="390" height="844" alt="" />
+        </section>
+      </div>
+      <footer>
+        The first column uses the source of the original Grove comparison. The second shows the Android app
+        rendered with Robolectric native graphics, without system bars. The arrow beside Add expense switches
+        between income and expense.
+      </footer>
+    </main>
+    <script src="../preview/icons.js"></script>
+    <script src="../preview/components.js"></script>
+    <script>
+      const target = document.querySelector("#target");
+      const device = document.querySelector("#native");
+      const stage = document.querySelector("#sample");
+      const tabs = [...document.querySelectorAll("nav button")];
+      function select(step) {
+        target.innerHTML = grove({ step, amount: "240", cat: 0, payment: "UPI" });
+        tabs.forEach((b, n) => b.setAttribute("aria-pressed", String(n === step)));
+        device.src = "verified/" + ["start", "entry", "saved"][step] + ".png";
+        device.alt = [
+          "Before lunch with ₹380 spent today",
+          "Dining out for ₹240 via UPI",
+          "₹620 spent today with Undo",
+        ][step];
+      }
+      tabs.forEach((button, index) => {
+        button.onclick = () => select(index);
+      });
+      new ResizeObserver(() => {
+        const ratio = stage.clientWidth / 390;
+        target.style.transform = "scale(" + ratio + ")";
+        stage.style.height = 844 * ratio + "px";
+      }).observe(stage);
+      select(1);
+    </script>
+  </body>
+</html>
