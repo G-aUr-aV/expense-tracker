@@ -12,7 +12,7 @@ The [original app](baseline.md) already has a good keypad and repeat action. Pic
 | Counter | Type 240 and save. Four taps with correct defaults. Tap a different visible category to correct it. | The full ledger is a tap away. |
 | Slip | Tap the pinned lunch and save. Two taps for an exact repeat. | A new purchase or a changed price requires more work. |
 
-**I recommend Counter for changing amounts.** Keep a quick path into the ledger and let the owner pin common purchases. These counts assume INR, Dining out and UPI are already correct. They exclude launching Android, initial setup and optional notes. No usability participants were observed.
+**The owner selected [Grove](grove.md).** An optional keypad launch keeps the faster route for changing amounts. Keep a quick path into the ledger and let the owner pin common purchases. These counts assume INR, Dining out and UPI are already correct. They exclude launching Android, initial setup and optional notes. No usability participants were observed.
 
 ## Patterns worth carrying forward
 

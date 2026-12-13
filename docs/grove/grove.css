@@ -1,0 +1,517 @@
+body.atlas {
+  width: auto;
+  background: #e7eae2;
+  color: #152c24;
+}
+#atlas {
+  max-width: 1784px;
+  padding: 64px;
+  margin: auto;
+  background: #e7eae2;
+}
+#atlas header {
+  border-bottom: 2px solid #193128;
+  padding-bottom: 24px;
+  margin-bottom: 48px;
+}
+#atlas header span,
+section > span {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+#atlas header h1 {
+  font-size: 100px;
+  letter-spacing: -5px;
+  line-height: 1.08;
+}
+#atlas header b {
+  font-size: 31px;
+}
+#atlas header p {
+  font-size: 19px;
+  margin-top: 5px;
+}
+section {
+  margin-bottom: 60px;
+}
+section h2 {
+  font-size: 38px;
+  letter-spacing: -1.5px;
+  margin: 6px 0 22px;
+}
+section > p {
+  font-size: 19px;
+  max-width: 1020px;
+  line-height: 1.5;
+  margin-bottom: 28px;
+}
+.deck {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+}
+figure {
+  margin: 0;
+}
+figcaption {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+figcaption b {
+  display: inline-block;
+  width: 42px;
+  color: #596b5e;
+}
+.grove {
+  --paper: #0a211b;
+  --color: #fefbed;
+  --panel: #112d24;
+  --stroke: #345748;
+  --group: #17382e;
+  --alert: #ffb79f;
+  --alt: #ffda99;
+}
+.grove.day {
+  --paper: #faf8ee;
+  --color: #122e24;
+  --panel: #f0f0e4;
+  --stroke: #c3ceba;
+  --group: #e3ecd9;
+  --alert: #9d3221;
+  --alt: #814400;
+  --accent: #17573d;
+  --on: #fffef2;
+  --rule: #d2dacb;
+  --muted: #53665a;
+  background: var(--paper);
+  color: var(--color);
+}
+.day .sky,
+.day.cover {
+  background: #ffe8a7 url(sunrise.webp) center/cover;
+}
+.day .sky p,
+.day .month,
+.day .month b {
+  color: #224136;
+}
+.day .sky .round {
+  background: #fff5d8dd;
+  border-color: #263b2836;
+}
+.day .sheet,
+.day .pad,
+.day .pill,
+.day .shortcut {
+  border-color: var(--stroke);
+  background: var(--panel);
+}
+.day .sheet {
+  background: var(--paper);
+}
+.day .chosen,
+.day .toast {
+  background: var(--accent);
+  color: var(--on);
+}
+.day .key:hover {
+  background: var(--group);
+}
+.day .shortcut {
+  background: var(--group);
+}
+.grove article {
+  overflow: hidden;
+}
+.inset {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 24px 22px;
+  gap: 16px;
+}
+.inset > .apart {
+  min-height: 40px;
+}
+.grove .headline {
+  font-size: 37px;
+  letter-spacing: -1.25px;
+  line-height: 1.24;
+}
+.grove .title {
+  font-size: 27px;
+  letter-spacing: -0.7px;
+  line-height: 1.24;
+}
+.grove .metric {
+  font-size: 47px;
+  font-weight: 600;
+  letter-spacing: -2px;
+  line-height: 1.12;
+  margin-top: 6px;
+}
+.grove .round {
+  flex: none;
+}
+.grove .nav {
+  flex: none;
+}
+.grove .one {
+  gap: 12px;
+}
+.grove .inset .one {
+  min-height: 65px;
+}
+.muted,
+.grove .caption,
+.grove .info {
+  color: var(--muted);
+}
+.grove .caption {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.grove .info {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.ink {
+  color: var(--accent);
+}
+.warn {
+  color: var(--alert);
+}
+.surface {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  padding: 16px;
+}
+.surface .one:first-child {
+  margin-top: -8px;
+}
+.surface .one:last-child {
+  margin-bottom: -8px;
+}
+.fine {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 60px;
+  padding: 6px 0;
+}
+.opt + .opt {
+  border-top: 1px solid var(--rule);
+}
+.opt .name {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.name small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.opt > svg:first-child {
+  color: var(--accent);
+}
+.opt > svg:last-child {
+  color: var(--muted);
+}
+.opt .on,
+.opt .off {
+  padding: 4px;
+  height: 26px;
+  width: 44px;
+  display: flex;
+  background: var(--accent);
+  border-radius: 20px;
+  justify-content: end;
+}
+.opt .off {
+  background: var(--stroke);
+  justify-content: start;
+}
+.opt u {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--on);
+}
+.opt .off u {
+  background: var(--color);
+}
+.grove .bubble {
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--accent);
+  background: var(--group);
+  min-height: 52px;
+  font-weight: 600;
+}
+.grove .segment {
+  display: flex;
+  gap: 4px;
+  border-radius: 16px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+.segment span {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 3px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.segment .selected {
+  background: var(--accent);
+  color: var(--on);
+}
+.grove .input {
+  border: 1px solid var(--stroke);
+  border-radius: 18px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  gap: 7px;
+  font-size: 19px;
+  font-weight: 500;
+}
+.input label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.grove .faded {
+  background: #03150fa3;
+  position: absolute;
+  inset: 0;
+}
+.grove .modal {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  border-radius: 34px 34px 0 0;
+  border-top: 1px solid var(--stroke);
+  background: var(--paper);
+  padding: 0 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.grove .modal .handle {
+  margin-bottom: 0;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.tile {
+  background: var(--panel);
+  color: var(--color);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 14px 0;
+  border-radius: 20px;
+  border: 1px solid var(--rule);
+}
+.tile.active {
+  border: 2px solid var(--accent);
+  background: var(--group);
+  padding: 13px 0;
+}
+.grove .lineplot {
+  display: flex;
+  align-items: end;
+  height: 94px;
+  gap: 6px;
+  margin: 18px 0 8px;
+}
+.lineplot span {
+  flex: 1;
+  border-radius: 8px;
+  background: #81ac93;
+}
+.lineplot span:last-child {
+  background: var(--accent);
+}
+.day .lineplot span:not(:last-child) {
+  background: #84a487;
+}
+.meter {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  border-radius: 20px;
+  background: var(--rule);
+  margin: 10px 0;
+  overflow: hidden;
+}
+.meter div {
+  border-radius: 20px;
+}
+.grove .tally {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.tally .meter {
+  margin-top: 14px;
+}
+.tally b {
+  font-size: 18px;
+}
+.grove .postcard {
+  height: 230px;
+  border-radius: 22px;
+  background: url(../preview/grove.webp) center/cover;
+}
+.day .postcard {
+  background-image: url(sunrise.webp);
+}
+.grove .art {
+  height: 322px;
+  flex: none;
+  background: url(../preview/grove.webp) 65% center / cover;
+  display: flex;
+  align-items: start;
+  padding: 30px 22px;
+}
+.grove.day .art {
+  background-image: url(sunrise.webp);
+}
+.grove .art i {
+  font-size: 36px;
+  letter-spacing: -1px;
+}
+.grove .large {
+  font-size: 44px;
+  line-height: 1.05;
+  letter-spacing: -1px;
+}
+.grove .empty {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 0;
+}
+.grove .empty .mark {
+  width: 64px;
+  height: 64px;
+  background: var(--group);
+  color: var(--accent);
+  border-radius: 26px;
+}
+.grove .inset .bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grove .nav .way {
+  color: var(--muted);
+}
+.grove .nav .current {
+  color: var(--accent);
+}
+.grove .calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.calendar span {
+  padding: 13px 0;
+  border-radius: 16px;
+}
+.calendar .sel {
+  background: var(--accent);
+  color: var(--on);
+}
+.grove .minis {
+  display: flex;
+  gap: 12px;
+}
+.minis > div {
+  flex: 1;
+  min-width: 0;
+}
+.minis .postcard {
+  height: 106px;
+  margin-bottom: 8px;
+  border: 2px solid var(--stroke);
+}
+.grove .summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 20px;
+}
+.grove .summary .mark {
+  width: 54px;
+  height: 54px;
+}
+.grove .sky .round,
+.grove button {
+  pointer-events: none;
+}
+@media (max-width: 1783px) {
+  .atlas:not(.exporting) #atlas {
+    padding: 28px;
+  }
+  .atlas:not(.exporting) .deck {
+    justify-content: center;
+  }
+}
+@media (max-width: 459px) {
+  .atlas:not(.exporting) #atlas {
+    padding: 10px;
+    min-width: 410px;
+  }
+  #atlas header {
+    flex-wrap: wrap;
+  }
+}
+body.exporting,
+#atlas.fixed {
+  width: 1784px;
+}
+.grove .inset:has(+ .nav) {
+  gap: 12px;
+  padding-bottom: 12px;
+}
+.grove .inset:has(+ .nav) .lineplot {
+  height: 53px;
+  margin-top: 10px;
+}
+.grove .inset:has(+ .nav) .tally {
+  padding: 8px 0;
+}
+.grove .inset:has(+ .nav) .tally .meter {
+  margin: 8px 0;
+}
