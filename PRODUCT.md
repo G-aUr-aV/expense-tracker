@@ -14,6 +14,8 @@ After currency setup, Today shows the net amount spent and the day's entries. Qu
 
 These counts describe paths after setup. They exclude opening Android, changing suggestions and adding details. Repeat always opens a draft. Save offers Undo. Hold Backspace to clear an amount.
 
+The calculator and budget preview add no steps to the ordinary purchase path. The calculator applies only its result. The preview uses the budget that applies on the entry date. Review defaults to a month and can expand a search to all months with filters for account, amount and type.
+
 ## Boundaries
 
 - Each local ledger has one currency. Amounts use integer minor units. Expenses increase spending, refunds reduce spending on their own date and income is separate.

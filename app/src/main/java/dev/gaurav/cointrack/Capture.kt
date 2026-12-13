@@ -122,11 +122,21 @@ import java.time.ZoneId
                 if(draft.shared) Label("Shared receipt · Check details before saving",13,colors.accent,600)
                 val raw=symbol(m.code)+draft.raw.ifBlank { "0" }
                 val size=when { raw.length>12 -> 26; raw.length>8 -> 35; raw.length>6 || compact -> 46; else -> 66 }
-                Row(Modifier.fillMaxWidth().heightIn(min=if(tight) 52.dp else if(compact) 64.dp else 110.dp),
-                    horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-                    Label(raw,if(large) (size/LocalDensity.current.fontScale).toInt() else size,
-                        if(draft.raw.isEmpty()) colors.faint else colors.text,600,lines=1)
-                    Box(Modifier.padding(start=4.dp).width(2.dp).height((size*.78).dp).background(colors.accent))
+                BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min=if(tight) 52.dp else if(compact) 64.dp else 110.dp)) {
+                    val fontScale=LocalDensity.current.fontScale
+                    val limit=(maxWidth.value-66f)/(raw.length*.62f)
+                    val fitted=minOf(size.toFloat(),limit)
+                    Row(Modifier.align(Alignment.Center).padding(end=if(raw.length>6) 38.dp else 0.dp)
+                        .heightIn(min=48.dp).clickable(role=Role.Button,onClickLabel="Calculate amount") {
+                            m.panel=Panel.Calculator
+                        },verticalAlignment=Alignment.CenterVertically) {
+                        Label(raw,(fitted/fontScale.coerceAtLeast(1f)).toInt(),
+                            if(draft.raw.isEmpty()) colors.faint else colors.text,600,lines=1)
+                        Box(Modifier.padding(start=4.dp).width(2.dp).height((fitted*.78).dp).background(colors.accent))
+                    }
+                    RoundIcon(R.drawable.ic_calculator,"Calculator",Modifier.align(Alignment.CenterEnd)) {
+                        m.panel=Panel.Calculator
+                    }
                 }
                 val transfer=row.kind==Kind.Transfer
                 val enabled=if(transfer) row.statement==null else !refund
@@ -140,7 +150,7 @@ import java.time.ZoneId
                         16,colors.accent,600,Modifier.weight(1f,false))
                     if(enabled) Glyph(R.drawable.ic_chevron_down,16,colors.accent)
                 }
-                Spacer(Modifier.height(if(tight) 6.dp else if(compact) 12.dp else 28.dp))
+                BudgetPreview(m,row,amount,compact)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surface)
                     .padding(horizontal=13.dp,vertical=3.dp)) {
                     if(!transfer && !refund) {

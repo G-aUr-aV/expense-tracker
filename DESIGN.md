@@ -14,6 +14,13 @@ For the same Amazon Now purchase, we compared a grouped list, separated lists an
 - Keep the keypad and Save reachable. Allow supporting details to scroll on very short displays. Use 48 dp touch targets, respect system insets and test both themes at 390 × 844 dp and compact entry at 320 × 560 dp with 150% text.
 - Keep the save confirmation and Undo above navigation. Pair motion and haptic feedback with text. Respect the reduced motion setting. Test keyboard focus, TalkBack and back navigation on a device.
 
+## Decisions for 0.5
+
+- [YNAB’s calculator](https://support.ynab.com/en_us/using-the-calculator-an-overview-Sy52riYRc) and the open-source [My Expenses](https://github.com/mtotschnig/MyExpenses) informed the amount editor. The standard keypad keeps its three columns. A separate calculator lets the user check an expression and its result before applying it to the draft. Dividing a bill records one share. Tracking multiple shares against one receipt would also require rules for linked refunds, budgets and exports.
+- [Monarch’s mobile widgets](https://help.monarch.com/hc/en-us/articles/8611706513684-Using-Mobile-Widgets) show budget progress at a glance. In Cointrack, a single line in the draft answers “How much would I have left?” It uses the category and month that will actually be saved. A missing budget leaves the space quiet.
+- [Cashew’s search and range filters](https://github.com/jameskokoska/Cashew/releases) and [Revolut’s analytics](https://help.revolut.com/help/accounts/budget-and-analytics/how-can-i-see-my-spending-and-income-analytics/) informed the distinction between an open-ended lookup and a monthly comparison. Searching across months adds a year to every date. The monthly graph stays available when the results cover a single month. A filter summary shows what is active, with a separate clear button.
+- The calculator, filter sheet and search results are tested with fictional data. Screenshots document the implementation. They do not measure how quickly people learn it.
+
 ## Reproduce the review
 
 Run `./gradlew testDebugUnitTest --tests '*JourneyTest'` and inspect `app/build/reports/grove`. The API 35 native graphics tests exercise a new wallet, a historical bank payment, two Sapphiro variants, a credit-to-debit correction, and separate Amazon histories. Use synthetic records for all screenshots.

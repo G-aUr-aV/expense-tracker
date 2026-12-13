@@ -312,6 +312,84 @@ class JourneyTest {
         capture("today-day")
     }
 
+    @Test fun exceedingRestoreLimitRollsBackAndLedgerIsStillWritable() {
+        begin()
+        ui.runOnIdle {
+            model.change {
+                repeat(MAX_SOURCES+1) { save(Source(name="Bank $it",type=SourceType.Bank)) }
+            }
+        }
+        ui.waitUntil(5000) { !model.busy }
+        ui.runOnIdle {
+            Assert.assertTrue(model.error.contains("250 accounts"))
+            model.change { save(Source(name="Everyday",type=SourceType.Bank)) }
+        }
+        ui.waitUntil(5000) { !model.busy }
+        ui.runOnIdle {
+            Assert.assertEquals("Everyday",model.book!!.sources.single().name)
+            model.refreshDate(LocalDate.of(2026,12,31))
+            model.refreshDate(LocalDate.of(2027,1,1))
+            Assert.assertEquals("2027-01",model.month.toString())
+            model.month = model.month.minusMonths(3)
+            model.refreshDate(LocalDate.of(2027,2,1))
+            Assert.assertEquals("2026-10",model.month.toString())
+        }
+    }
+
+    @Test fun calculatorPreservesDraftAndPreviewsBudget() {
+        begin()
+        val month = LocalDate.now().toString().take(7)
+        ui.runOnIdle { model.change { save(Limit("Groceries",month,50000)) } }
+        ui.waitUntil(5000) { !model.busy }
+        icon("Add expense")
+        tap("Merchant");tap("Amazon Now")
+        tap("6");tap("8");tap("4")
+        await("₹184 over budget after saving")
+        icon("Calculator")
+        tap("÷");ui.onAllNodesWithText("2").onLast().performClick()
+        await("Use ₹342")
+        capture("math",true)
+        tap("Use ₹342")
+        await("₹158 left in budget after saving")
+        capture("budget-preview")
+        tap("Save ₹342")
+        await("Undo")
+        ui.runOnIdle {
+            Assert.assertEquals(34200L,model.entries.single().amount)
+            Assert.assertEquals("Amazon Now",model.entries.single().merchant)
+        }
+    }
+
+    @Test fun filterWalletAcrossMonthsAndReturnFromPurchase() {
+        begin()
+        val bank=Source(name="HDFC Bank",type=SourceType.Bank)
+        val other=Source(name="Axis Bank",type=SourceType.Bank)
+        val row=Entry(amount=36000,merchant="Uber",category="Transport",payment="UPI",sourceId=bank.id)
+        ui.runOnIdle {
+            model.change {
+                save(bank);save(other);save(row)
+                save(row.copy(id="earlier",merchant="Rapido",day=LocalDate.parse(row.day).minusMonths(1).toString(),amount=15600))
+                save(row.copy(id="other",merchant="Myntra",sourceId=other.id,amount=130000))
+            }
+        }
+        await("Uber")
+        tap("Review");icon("Search")
+        icon("Filter transactions")
+        tap("All months");tap("Largest");tap("All accounts");tap("HDFC Bank")
+        capture("filter-options",true)
+        tap("Apply filters")
+        await("₹516")
+        capture("matching")
+        tap("Rapido");icon("Close")
+        await("₹516")
+        ui.onNodeWithText("Myntra").assertDoesNotExist()
+        icon("Clear filters")
+        await("Myntra")
+        ui.onNodeWithText("Rapido").assertDoesNotExist()
+        icon("Close search")
+        ui.onNodeWithContentDescription("Search").assertIsDisplayed()
+    }
+
     @Test fun sharedPaymentRequiresReviewAndChecksDuplicates() {
         begin()
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -319,13 +397,13 @@ class JourneyTest {
         ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
         await("Save ₹240")
         tap("Save ₹240")
-        await("₹240")
+        await("−₹240")
         ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
         await("Save ₹240")
         tap("Save ₹240")
         await("Already recorded?")
         tap("Keep existing purchase")
-        await("₹240")
+        await("−₹240")
         ui.runOnIdle { Assert.assertEquals(1,model.entries.size) }
     }
 

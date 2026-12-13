@@ -95,9 +95,26 @@ data class Preferences(
     fun categories() = expenses + custom.split('|').filter { it.isNotBlank() }
 }
 
+private const val MAX_ENTRIES = 100000
+private const val MAX_LIMITS = 10000
+internal const val MAX_SOURCES = 250
+internal const val MAX_ROUTINES = 1000
+
+internal class LedgerLimit(name: String, maximum: Int) :
+    IllegalStateException("This ledger supports up to $maximum $name. Your existing data is unchanged.")
+
 @Serializable
 data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: List<Limit>,
     val sources: List<Source> = emptyList(), val routines: List<Routine> = emptyList()) {
+    // Roll back writes that would exceed a restore limit. Older ledgers can still
+    // open and reduce a count even if it already exceeds the limit.
+    internal fun checkGrowthFrom(before: Ledger) {
+        if (entries.size > maxOf(before.entries.size, MAX_ENTRIES)) throw LedgerLimit("entries", MAX_ENTRIES)
+        if (limits.size > maxOf(before.limits.size, MAX_LIMITS)) throw LedgerLimit("budget revisions", MAX_LIMITS)
+        if (sources.size > maxOf(before.sources.size, MAX_SOURCES)) throw LedgerLimit("accounts", MAX_SOURCES)
+        if (routines.size > maxOf(before.routines.size, MAX_ROUTINES)) throw LedgerLimit("routines", MAX_ROUTINES)
+    }
+
     fun available(e: Entry) = e.amount - entries.filter { it.parent == e.id }.sumOf { it.amount }
     fun limitsAt(month: String) = limits.filter { it.month <= month }.groupBy { it.category }
         .mapValues { (_, revisions) -> revisions.maxBy { it.month }.amount }.filterValues { it > 0 }.toSortedMap()
@@ -133,7 +150,7 @@ data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: 
         require(prefs.currency in currencies && prefs.id == 1 && prefs.theme in listOf("System", "Daylight", "Night"))
         require(prefs.custom.length <= 4096 && prefs.categories().all { it.length <= 24 && it !in incomes })
         require(prefs.categories().distinct().size == prefs.categories().size)
-        require(entries.size <= 100000 && limits.size <= 10000)
+        require(entries.size <= MAX_ENTRIES && limits.size <= MAX_LIMITS)
         validateWallet()
         val all = entries.associateBy { it.id }
         require(all.size == entries.size)

@@ -13,6 +13,17 @@ internal data class CloudPlan(val owner: String, val space: String, val secret: 
     val enabled get() = owner.isNotEmpty() && (secret != null || sheets)
 }
 
+internal class AmbiguousDriveFiles : Exception()
+
+// A copied file can retain its app properties. Only resume an identified upload.
+internal fun List<Remote>.selectSlot(slot: String, knownId: String?): Remote? {
+    val matches=filter { it.slot==slot }
+    if (matches.isEmpty()) return null
+    matches.singleOrNull { it.id==knownId }?.let { return it }
+    if (matches.size!=1) throw AmbiguousDriveFiles()
+    return matches.single()
+}
+
 internal interface Checkpoints {
     fun read(key: String): String?
     fun save(key: String, value: String)
@@ -29,10 +40,12 @@ internal class CloudSync(private val api: GoogleRequest, private val plan: Cloud
 
     fun run(ledger: Ledger, today: LocalDate) {
         if (!plan.enabled || ledger.prefs.currency.isBlank()) return
-        val folder = files.list().firstOrNull { it.mime == FOLDER && it.slot == "root" }
+        val folder = files.list().filter { it.mime == FOLDER }.selectSlot("root",checkpoints.read("folder"))
             ?: files.create("Cointrack","root",FOLDER)
         checkpoints.save("folder",folder.id)
-        val remote = files.list(folder.id).associateBy { it.slot }
+        val remote = files.list(folder.id)
+        fun known(slot: String) = checkpoints.read(slot)?.substringBefore('/')
+        fun existing(slot: String) = remote.selectSlot(slot,known(slot))
         var failure: Exception? = null
         fun attempt(action: () -> Unit) {
             try { action() }
@@ -46,8 +59,8 @@ internal class CloudSync(private val api: GoogleRequest, private val plan: Cloud
 
         if (plan.secret != null) attempt {
             val slot = "backup-" + today.dayOfWeek.value
-            val previous = remote[slot]
-            val sum = hash(Json.encodeToString(ledger) + plan.secret)
+            val previous = existing(slot)
+            val sum = hash(today.toString() + Json.encodeToString(ledger) + plan.secret)
             if (previous == null || checkpoints.read(slot) != stamp(previous,sum)) {
                 val password = unlock(plan.secret)
                 val encrypted = try { Archive.encrypt(ledger,password) } finally { password.fill(' ') }
@@ -58,7 +71,7 @@ internal class CloudSync(private val api: GoogleRequest, private val plan: Cloud
         }
         if (plan.sheets) {
             val books = MonthlyBooks(ledger)
-            val past = remote.keys.mapNotNull { key ->
+            val past = remote.map { it.slot }.mapNotNull { key ->
                 Regex("(?:sheet|excel)-(\\d{4}-\\d{2})").matchEntire(key)?.groupValues?.get(1)
             }
             for (month in (books.months + past).sortedDescending()) {
@@ -76,16 +89,17 @@ internal class CloudSync(private val api: GoogleRequest, private val plan: Cloud
                 val key = "sheet-$month"
                 val excel = "excel-$month"
                 attempt {
-                    val sheet = remote[key] ?: files.create("Cointrack · $month",key,SHEET,folder.id)
+                    val current = existing(key)
+                    val sheet = current ?: files.create("Cointrack · $month",key,SHEET,folder.id)
                     require(sheet.mime == SHEET)
-                    if (checkpoints.read(key) != stamp(sheet,sum)) {
-                        GoogleSheet(api,sheet).mirror(book)
+                    if (current==null || checkpoints.read(key) != stamp(sheet,sum)) {
+                        GoogleSheet(api,sheet).mirror(book, previouslySynced=current!=null && known(key)==sheet.id)
                         val version = api.get("https://www.googleapis.com/drive/v3/files/${sheet.id}?fields=version")
                         checkpoints.save(key,stamp(sheet.copy(version = version.getString("version")),sum))
                     }
                 }
                 attempt {
-                    val old = remote[excel]
+                    val old = existing(excel)
                     if (old == null || checkpoints.read(excel) != stamp(old,sum)) {
                         val bytes = ByteArrayOutputStream().also { Workbook.write(it,book) }.toByteArray()
                         val result = files.upload(old,folder.id,"Cointrack-$month.xlsx",excel,EXCEL,bytes)

@@ -137,7 +137,7 @@ fun Ledger.pendingRefunds(): List<Entry> {
 }
 
 fun Ledger.validateWallet() {
-    require(sources.size <= 250 && routines.size <= 1000)
+    require(sources.size <= MAX_SOURCES && routines.size <= MAX_ROUTINES)
     require(prefs.savedGroup == null || prefs.savedGroup in 1..4)
     require(prefs.savedReport == null || prefs.savedReport.length <= 80)
     require(sources.distinctBy { it.id }.size == sources.size && sources.distinctBy { it.name.lowercase() }.size == sources.size)

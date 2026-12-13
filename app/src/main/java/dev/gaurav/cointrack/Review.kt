@@ -58,12 +58,14 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
     val month = m.month
     val book = m.book!!
     val section = m.section
-    val rows = remember(book,month,m.search) { book.period(month,m.search) }
+    val criteria=m.filters
+    var showChart by rememberSaveable(m.searching,criteria) { mutableStateOf(false) }
+    val rows = remember(book,month,m.search,criteria) { book.period(month,m.search,criteria) }
     val groups = remember(rows,section,book.sources) { rows.breakdown(section,book) }
     val drill = m.filter.isNotEmpty()
     val result = if (drill) groups.firstOrNull { it.label == m.filter }?.records.orEmpty() else rows
-    val earlier = remember(book,month,m.search,section,m.filter) {
-        book.period(month.minusMonths(1),m.search).filter {
+    val earlier = remember(book,month,m.search,section,m.filter,criteria) {
+        if(criteria.allMonths) emptyList() else book.period(month.minusMonths(1),m.search,criteria).filter {
             !drill || (it.isSpending() && it.groupLabel(section,book) == m.filter)
         }
     }
@@ -77,7 +79,7 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
             Row(verticalAlignment=Alignment.CenterVertically) {
                 RoundIcon(R.drawable.ic_chevron_left,"Back to report") { m.back() }
                 Heading(m.filter,27,Modifier.weight(1f))
-                RoundIcon(if (pinned) R.drawable.ic_circle_check else R.drawable.ic_pin,
+                if(!m.searching) RoundIcon(if (pinned) R.drawable.ic_circle_check else R.drawable.ic_pin,
                     if (pinned) "Unpin report" else "Pin report") {
                     m.settings(m.prefs.copy(savedReport=if (pinned) null else m.filter,savedGroup=if(pinned) null else section)) {
                         m.tell(if (pinned) "Report unpinned" else "Pinned in Review")
@@ -87,18 +89,25 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
         } else Top("Review", if (m.searching) R.drawable.ic_x else R.drawable.ic_search,
             if (m.searching) "Close search" else "Search") {
             m.searching = !m.searching
+            if(m.searching) m.section=0
             m.search = ""
             reset()
         }
-        if (m.searching && !drill) Input("Merchant, account, note or amount",m.search) { m.search = it; reset() }
-        MonthPicker(m) { reset() }
+        if (m.searching && !drill) SearchFields(m) { reset() }
+        if(!criteria.allMonths) MonthPicker(m) { reset() }
         LazyColumn(Modifier.fillMaxWidth(), state = if (drill) inner else scroll, contentPadding = PaddingValues(bottom = 14.dp)) {
             item {
                 Spacer(Modifier.height(6.dp))
-                SpendingChart(m,result,earlier,spending)
+                if (m.searching && (!showChart || criteria.allMonths)) {
+                    MatchSummary(m,result,drill) { showChart=true }
+                } else {
+                    SpendingChart(m,result,earlier,spending)
+                    if (m.searching) Box(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable { showChart=false },
+                        contentAlignment=Alignment.Center) { Label("Hide chart",14,colors.accent,600) }
+                }
                 Spacer(Modifier.height(12.dp))
             }
-            if (!drill) item {
+            if (!drill && criteria.kind !in setOf(Kind.Transfer,Kind.Income)) item {
                 var more by remember { mutableStateOf(false) }
                 val third=if(section in listOf(2,4)) section else 1
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -126,7 +135,7 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
                     }
                 }
                 HorizontalDivider(color=colors.rule)
-                if (saved != null && m.prefs.savedGroup in 1..4 && m.search.isEmpty()) {
+                if (saved != null && m.prefs.savedGroup in 1..4 && !m.searching) {
                     Option(R.drawable.ic_pin,"Pinned · $saved") {
                         m.section = requireNotNull(m.prefs.savedGroup)
                         m.filter = saved
@@ -135,11 +144,11 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
                 Spacer(Modifier.height(8.dp))
             }
             if (result.isEmpty() || (section != 0 && groups.isEmpty())) {
-                item { EmptyState(R.drawable.ic_receipt_text, if (m.search.isEmpty()) "No spending yet" else "No matches",
-                    if (m.search.isEmpty()) "Expenses for " + month.title() + " will appear here." else "Try a different word or month.") }
+                item { EmptyState(R.drawable.ic_receipt_text, if (!m.searching) "No spending yet" else "No matches",
+                    if (!m.searching) "Expenses for " + month.title() + " will appear here." else "Try a different word or month.") }
             } else if (section == 0 || drill) {
                 items(result,key = { it.id }) { row ->
-                    Purchase(m,row,LocalDate.parse(row.day).print("d MMM") + " · " + book.receiptLabel(row) +
+                    Purchase(m,row,LocalDate.parse(row.day).print(if(criteria.allMonths) "d MMM yyyy" else "d MMM") + " · " + book.receiptLabel(row) +
                         if (row.merchant.isBlank()) "" else " · " + row.category)
                     HorizontalDivider(color=colors.rule)
                 }
@@ -220,7 +229,7 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
     CardGroup {
         Spacer(Modifier.height(5.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            Label(if (m.search.isBlank()) "Net spending" else "Matching spend",15,weight=600)
+            Label(if (!m.searching) "Net spending" else "Matching spend",15,weight=600)
             Label("1–$days " + m.month.atDay(1).print("MMM"),14,colors.faint)
         }
         Label(m.label(spending),if (m.label(spending).length < 10) 40 else 28,weight=600)

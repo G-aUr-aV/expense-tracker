@@ -21,7 +21,7 @@ data class Draft(val row: Entry, val raw: String = "", val editing: Boolean = fa
     val reason: String = "", val shared: Boolean = false)
 
 enum class Screen { Today, Review, Budgets, Settings, Appearance, Categories, Expense, Data, Cloud, Wallet, Plans, Statement }
-enum class Panel { Category, Payment, Details, Extras, Currency, NewCategory, Limit, Delete, Backup, Restore, Export, Replace, Account, Routine, Duplicate, Type, Destination, Day, CloudPassword, CloudSheets, Disconnect }
+enum class Panel { Calculator, Filters, Category, Payment, Details, Extras, Currency, NewCategory, Limit, Delete, Backup, Restore, Export, Replace, Account, Routine, Duplicate, Type, Destination, Day, CloudPassword, CloudSheets, Disconnect }
 
 class JournalModel(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
     private val database = Room.databaseBuilder(app, Accounts::class.java, "cointrack.db").build()
@@ -33,6 +33,14 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     val entries get() = book?.entries.orEmpty()
     var today by mutableStateOf(LocalDate.now())
     var month by mutableStateOf(YearMonth.now())
+
+    fun refreshDate(date: LocalDate) {
+        if (date == today) return
+        if (month == YearMonth.from(today) && filter.isEmpty() && !searching && panel == null) {
+            month = YearMonth.from(date)
+        }
+        today = date
+    }
     var screen by mutableStateOf(Screen.Today)
     var panel by mutableStateOf<Panel?>(null)
     var selected by mutableStateOf("")
@@ -47,7 +55,14 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     var filter by mutableStateOf("")
     var search by mutableStateOf("")
     var section by mutableIntStateOf(0)
-    var searching by mutableStateOf(false)
+    var filters by mutableStateOf(ReportFilters())
+    private var searchOpen by mutableStateOf(false)
+    var searching: Boolean
+        get() = searchOpen
+        set(open) {
+            if (!open) { filters=ReportFilters(); search="" }
+            searchOpen=open
+        }
     var budgetCategory by mutableStateOf("")
     var newName by mutableStateOf("")
     var addingDestination = false
@@ -140,7 +155,7 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
                     database.runInTransaction(java.util.concurrent.Callable {
                         database.dao().run {
                             write()
-                            snapshot()
+                            snapshot().also { next -> book?.let { next.checkGrowthFrom(it) } }
                         }
                     })
                 }
@@ -151,6 +166,8 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
                 after()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: LedgerLimit) {
+                error = e.message.orEmpty()
             } catch (_: Exception) {
                 error = if (book == null) "Couldn’t open your ledger." else "Couldn’t save changes. Try again."
             } finally {

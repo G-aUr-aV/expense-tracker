@@ -16,7 +16,21 @@ Cointrack is an offline-first expense tracker for Android 8.0 and newer. Open th
 
 Native Android test renders use fictional purchases and card endings. [Build and install locally](#build-and-check).
 
-## New in 0.4.0
+## New in 0.5.0
+
+- **Calculate a share.** Enter ₹684, tap the amount or calculator, then choose **÷ → 2 → Use ₹342**. Your merchant, date and account stay in the draft. You can still close the calculator without applying anything.
+- **Check the budget before saving.** If Groceries has a limit, the keypad shows how much will remain after this purchase. Editing an existing purchase replaces its previous contribution. Hiding amounts hides the preview.
+- **Find a past charge.** Open **Review → Search → Filter transactions**. Select **All months**, choose an account, narrow the amount or entry type and sort by size. Search also recognizes the last four digits you saved. Open an entry and return to the same results.
+- **Safer sync.** When Cointrack cannot identify the right Drive copy or finds that a managed Sheet lost its tabs, it flags the problem for review. [Recovery instructions](docs/google-sync.md#recover-a-monthly-report) cover how to preserve a modified Sheet.
+
+<p>
+  <img src="docs/screenshots/math.png" width="23%" alt="Calculator dividing a shared grocery bill by two" />
+  <img src="docs/screenshots/budget-preview.png" width="23%" alt="Grocery budget after saving an Amazon Now purchase" />
+  <img src="docs/screenshots/filter-options.png" width="23%" alt="Review filters for month, type, account, amount and order" />
+  <img src="docs/screenshots/matching.png" width="23%" alt="The two matching HDFC Bank journeys in different months" />
+</p>
+
+## Wallet and Quick pick
 
 - **Today → Add account** opens the bank and card list. Wallet also has a permanent spot in bottom navigation. Tap a wallet row to start a purchase or its pencil to edit details.
 - **UPI, Credit and Debit** each have their own list. Saved banks appear once under UPI. Older bank transactions retain their original payment label. Compatible credit cards offer a choice of card or UPI on the same account.
@@ -74,7 +88,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n dev.gaurav.cointrack/.MainActivity
 ```
 
-The app uses Kotlin, Jetpack Compose, Room and integer amounts in the currency’s minor unit. The local unit tests cover amounts, refunds, budget history, reporting, encrypted backups and Excel files. Native graphics and Room upgrade tests use Robolectric 4.18.1 on x86-64 and ARM64 Linux. CI exercises purchases, cold starts, updates and Undo on disposable Android emulators across APIs 35, 36 and 37.
+The app uses Kotlin, Jetpack Compose, Room and integer amounts in the currency’s minor unit. The local unit tests cover amounts, refunds, budget history, reporting, encrypted backups and Excel files. Native graphics and Room upgrade tests use Robolectric 4.18.1 on x86-64 and ARM64 Linux. CI exercises purchases, cold starts, updates, Undo, bank creation and calculating a purchase on disposable Android emulators across APIs 35, 36 and 37.
 
 ## Data and compatibility
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.*
     val d = m.draft
     val source = m.entries.find { it.id == m.selected }
     when (m.panel) {
+        Panel.Calculator -> if (d!=null) CalculatorSheet(m,d)
         Panel.Category -> if (d != null) Sheet(m, "Category") {
             val income = d.row.kind == Kind.Income
             val categories = if (income) incomes else m.prefs.categories()

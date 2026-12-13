@@ -21,7 +21,7 @@ def require(ok, message):
 
 def validate_manifest(root):
     require(root.tag == "manifest" and root.get("package") == PACKAGE, "Wrong application ID")
-    require(root.get(A+"versionCode") == "4" and root.get(A+"versionName") == "0.4.0", "Check release version")
+    require(root.get(A+"versionCode") == "5" and root.get(A+"versionName") == "0.5.0", "Check release version")
     require(root.get(A+"sharedUserId") is None, "Unexpected shared UID")
     require(all(node.tag in {"application", "uses-sdk", "permission", "uses-permission"}
                 for node in root), "Unexpected capability")

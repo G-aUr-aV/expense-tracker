@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 · Entry and Review · version code 5
+
+- Tap the amount to calculate a share or total. The result rounds once to the currency’s smallest unit.
+- Preview the category budget before saving an expense, refund or correction.
+- Filter Review by month or all months, account, amount and type. Sort matches by date or size and open the underlying transaction.
+- Protect modified Sheets and ambiguous Drive copies. Refresh a weekly backup slot on its new date even when the ledger is unchanged.
+- Keep Review current at a month boundary while preserving historical browsing. Roll back changes that exceed backup record limits.
+
 ## 0.4.0 · Wallet and expense entry · version code 4
 
 - Gave Wallet its own destination. Open Add account from Today or Wallet, or add a payment source while entering an expense.

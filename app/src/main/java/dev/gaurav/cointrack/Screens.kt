@@ -95,7 +95,7 @@ import androidx.compose.ui.unit.*
                     Option(R.drawable.ic_folder_lock,"Backup & export","Google sync, encrypted copies and Excel") { m.go(Screen.Data) }
                 }
                 Label("Currency · " + currencies[p.currency] + " (" + p.currency + ")",15,colors.faint)
-                Label("Cointrack 0.4.0",14,colors.faint)
+                Label("Cointrack 0.5.0",14,colors.faint)
             }
         }
     }

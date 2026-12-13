@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onResume() {
         super.onResume()
-        journal.today = LocalDate.now()
+        journal.refreshDate(LocalDate.now())
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); accept(intent) }
     private fun accept(intent: Intent) {
@@ -93,7 +93,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 
 @Composable fun Journal(m: JournalModel) {
     LaunchedEffect(Unit) {
-        while (true) { m.today = LocalDate.now(); delay(30000) }
+        while (true) { m.refreshDate(LocalDate.now()); delay(30000) }
     }
     val accessibility = LocalAccessibilityManager.current
     val haptics = LocalHapticFeedback.current

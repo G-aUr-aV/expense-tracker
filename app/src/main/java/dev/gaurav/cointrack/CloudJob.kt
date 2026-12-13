@@ -90,8 +90,10 @@ class CloudJob : JobService() {
             }
         } catch (_: GeneralSecurityException) {
             "Turn encrypted backup off and on to reset its device key."
+        } catch (_: AmbiguousDriveFiles) {
+            "Multiple Cointrack copies found in Drive. Move extra copies outside the managed folder and retry."
         } catch (_: SheetLayoutChanged) {
-            "A managed tab was renamed or removed. Restore the tabs or move the Sheet out of the folder."
+            "The Sheet layout changed. Restore its tabs or move the Sheet out of the Cointrack folder and retry."
         } catch (_: Exception) { "Sync interrupted. Changes are saved here and will retry." }
         context.ensureActive()
         val newer = store.finish(plan,start,error)

@@ -11,13 +11,40 @@ fun Entry.groupLabel(section: Int, book: Ledger? = null): String = when (section
     else -> ""
 }
 
-fun Ledger.period(month: YearMonth, query: String = ""): List<Entry> {
+enum class ReportOrder(val label: String) { Latest("Newest"), Largest("Largest"), Smallest("Smallest") }
+
+data class ReportFilters(
+    val allMonths: Boolean = false,
+    val kind: Kind? = null,
+    val accountId: String? = null,
+    val minimum: Long? = null,
+    val maximum: Long? = null,
+    val order: ReportOrder = ReportOrder.Latest
+) {
+    val count get() = listOf(allMonths,kind!=null,accountId!=null,minimum!=null || maximum!=null,order!=ReportOrder.Latest).count { it }
+}
+
+fun Ledger.period(month: YearMonth, query: String = "", filters: ReportFilters = ReportFilters()): List<Entry> {
     val prefix = month.toString()
     val term = query.trim()
-    return entries.filter { e ->
-        e.day.startsWith(prefix) && (term.isBlank() ||
-            listOf(e.merchant, e.category, e.note, e.day, e.payment, e.reflection, e.kind.name, paidWith(e),
-                number(e.amount, prefs.currency)).any { it.contains(term, true) })
+    val numeric = term.replace(",","").takeIf { it.isNotBlank() && it.all { digit -> digit.isDigit() || digit=='.' } }
+    val accounts = if(term.isEmpty()) emptyMap() else sources.associate { it.id to it.displayName() }
+    val rows = entries.filter { e ->
+        (filters.allMonths || e.day.startsWith(prefix)) &&
+            (filters.kind == null || filters.kind == e.kind) &&
+            (filters.accountId == null || filters.accountId == e.sourceId || filters.accountId == e.destination) &&
+            (filters.minimum == null || e.amount >= filters.minimum) &&
+            (filters.maximum == null || e.amount <= filters.maximum) &&
+            (term.isEmpty() || e.merchant.contains(term,true) || e.category.contains(term,true) ||
+                e.note.contains(term,true) || e.day.contains(term) || e.payment.contains(term,true) ||
+                e.reflection.contains(term,true) || e.kind.name.contains(term,true) ||
+                accounts[e.sourceId]?.contains(term,true)==true || accounts[e.destination]?.contains(term,true)==true ||
+                (numeric!=null && number(e.amount,prefs.currency).contains(numeric)))
+    }
+    return when(filters.order) {
+        ReportOrder.Latest -> rows // The DAO returns day and creation time descending.
+        ReportOrder.Largest -> rows.sortedByDescending { it.amount }
+        ReportOrder.Smallest -> rows.sortedBy { it.amount }
     }
 }
 
