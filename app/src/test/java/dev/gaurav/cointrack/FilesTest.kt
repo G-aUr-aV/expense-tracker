@@ -28,7 +28,7 @@ class FilesTest {
                 val item = zip.nextEntry ?: break
                 val text = zip.readBytes().decodeToString()
                 javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(text.byteInputStream())
-                if (item.name.endsWith("sheet1.xml")) {
+                if (item.name.endsWith("sheet2.xml")) {
                     assertFalse(text.contains("2027-01"))
                     assertTrue(text.contains("<v>-240.1</v>"))
                     assertTrue(text.contains("&lt;test&gt; &amp; tea"))
@@ -36,7 +36,7 @@ class FilesTest {
                 }
                 count++
             }
-            assertEquals(5,count)
+            assertEquals(9,count)
         }
     }
 }

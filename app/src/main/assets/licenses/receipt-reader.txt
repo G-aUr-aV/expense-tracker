@@ -1,0 +1,10 @@
+Offline receipt recognition
+
+Tesseract4Android 4.9.0
+https://github.com/adaptech-cz/Tesseract4Android/tree/4.9.0
+Apache License 2.0. The wrapper bundles Tesseract, Leptonica, libjpeg and libpng.
+
+English recognition data, unmodified eng.traineddata
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+Apache License 2.0. See Apache-2.0.txt in this directory.
+SHA-256 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2

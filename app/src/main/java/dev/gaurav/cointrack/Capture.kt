@@ -95,7 +95,7 @@ import java.time.ZoneId
         val compact = maxHeight < 760.dp || large
         val small = maxWidth < 360.dp
         val padHeight = if (compact) 202.dp else 234.dp
-        val art = (maxHeight - if (compact) 498.dp else 581.dp).coerceIn(0.dp, 263.dp)
+        val art = (maxHeight - if (compact) 540.dp else 635.dp).coerceIn(0.dp, 263.dp)
         if (art >= 124.dp && !large) Landscape(m, spent, art, true)
         Column(Modifier.fillMaxSize().padding(top = if (art >= 124.dp && !large) art - 32.dp else 0.dp)
             .graphicsLayer { translationY = (1f - motion.value) * 80.dp.toPx(); alpha = .65f + motion.value * .35f }
@@ -105,27 +105,33 @@ import java.time.ZoneId
                 .size(42.dp,4.dp).background(colors.faint.copy(alpha = .75f), RoundedCornerShape(2.dp)))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val canSwitch = !refund && !draft.editing
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = canSwitch, role = Role.Button, onClickLabel = if (row.kind == Kind.Expense) "Switch to income" else "Switch to expense") {
-                        set(if (row.kind == Kind.Expense) row.copy(kind = Kind.Income, category = incomes.first(), pinned = false)
-                        else row.copy(kind = Kind.Expense, category = expenses.first()))
+                    val canSwitch = !refund && !draft.editing && row.statement == null && row.occurrence == null
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = canSwitch, role = Role.Button, onClickLabel = "Change entry type") {
+                        m.panel = Panel.Type
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Heading((if (draft.editing) "Edit " else "Add ") + row.kind.name.lowercase(), if (large) 23 else 30)
                         if (canSwitch) Glyph(R.drawable.ic_chevron_down, 17)
                     }
                     RoundIcon(R.drawable.ic_x, "Close") { m.back() }
                 }
+                if (draft.shared) Label("Shared receipt · Check details before saving",13,colors.accent,600)
                 val raw = symbol(m.code) + draft.raw.ifBlank { "0" }
                 val size = when { raw.length > 12 -> 27; raw.length > 8 -> 34; raw.length > 6 || compact -> 44; else -> 60 }
-                Row(Modifier.heightIn(min = if (compact) 62.dp else 97.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = if (compact) 58.dp else 80.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(raw, if (large) (size / LocalDensity.current.fontScale).toInt() else size, weight = 600, lines = 1)
                     Box(Modifier.padding(start = 5.dp).width(2.dp).height((size * .88).dp).background(colors.accent))
                 }
                 val day = LocalDate.parse(row.day)
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Choice(row.category, 1.55f, true, !refund) { m.panel = Panel.Category }
-                    Choice(row.payment, .92f) { m.panel = Panel.Payment }
-                    Choice(if (day == m.today) "Today" else day.print("d MMM"), 1.08f) {
+                    if (row.kind == Kind.Transfer) {
+                        Choice("To " + (m.book!!.source(row.destination)?.name ?: "another account"), 2.5f, true, row.statement == null) {
+                            m.panel = Panel.Destination
+                        }
+                    } else {
+                        Choice(row.category, 1.4f, true, !refund) { m.panel = Panel.Category }
+                        Choice(row.merchant.ifEmpty { if (large || small) "Place" else "Merchant" }, 1.34f, allow = !refund) { m.panel = Panel.Details }
+                    }
+                    Choice(if (day == m.today) "Today" else day.print("d MMM"), 1.02f) {
                         DatePickerDialog(context, { _, y, month, d -> set(row.copy(day = LocalDate.of(y,month + 1,d).toString())) },
                             day.year, day.monthValue - 1,day.dayOfMonth).apply {
                             datePicker.maxDate = System.currentTimeMillis()
@@ -133,13 +139,9 @@ import java.time.ZoneId
                         }.show()
                     }
                 }
-                if (maximum != null) Label("Up to " + money(maximum,m.code) + " refundable", 15,
-                    if (invalid) colors.alert else colors.faint, modifier = Modifier.padding(vertical = 12.dp))
-                else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { m.panel = Panel.Details },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Glyph(if (row.pinned) R.drawable.ic_pin else R.drawable.ic_plus,17,colors.accent)
-                    Label(row.merchant.ifEmpty { row.note.ifEmpty { "Add details" } }, 15, colors.accent, lines = 1)
-                }
+                if (maximum != null) Label("Up to " + money(maximum,m.code) + " refundable", 14,
+                    if (invalid) colors.alert else colors.faint, modifier = Modifier.padding(top = 6.dp))
+                QuickPick(m,draft)
                 if (m.error.isNotBlank()) Label(m.error, 14, colors.alert)
             }
             Keypad(m, padHeight)
@@ -157,7 +159,7 @@ import java.time.ZoneId
         .border(1.dp, if (active) colors.accent else colors.rule, shape).clickable(enabled = allow, onClick = action)
         .padding(horizontal = 5.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-        if (active && LocalConfiguration.current.screenWidthDp >= 380 && LocalDensity.current.fontScale <= 1.1f) {
+        if (active && LocalConfiguration.current.screenWidthDp >= 418 && LocalDensity.current.fontScale <= 1.1f) {
             Glyph(when (t) {
                 "Dining out" -> R.drawable.ic_utensils
                 "Transport" -> R.drawable.ic_train_front

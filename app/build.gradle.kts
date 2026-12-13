@@ -13,8 +13,8 @@ android {
         applicationId = "dev.gaurav.cointrack"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
     buildFeatures { compose = true }
@@ -31,8 +31,10 @@ configurations.named("androidLintTool") { extendsFrom(lintTools.get()) }
 dependencies {
     add(lintTools.name, platform("org.bouncycastle:bc-jdk18on-bom:1.85"))
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
@@ -50,16 +52,8 @@ dependencies {
         add("ksp", "com.google.guava:guava:33.7.2-jre")
     }
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
 }
 ksp { arg("room.schemaLocation", file("schemas").path) }
-
-// Robolectric 4.14 has no native graphics library for ARM Linux. CI runs this suite on x86_64.
-if (System.getProperty("os.name") == "Linux" && System.getProperty("os.arch") == "aarch64") {
-    tasks.withType<Test>().configureEach {
-        exclude("**/JourneyTest.class")
-        doFirst { logger.lifecycle("Native JourneyTest runs on the x86_64 CI runner.") }
-    }
-}

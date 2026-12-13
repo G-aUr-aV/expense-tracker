@@ -20,6 +20,7 @@ signing.properties
 **/captures/
 **/.cxx/
 *.grove
+*.cointrack
 
 # Local review, generated files and signing material
 /local-review/

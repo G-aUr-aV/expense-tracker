@@ -1,6 +1,19 @@
 package dev.gaurav.cointrack
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -42,85 +55,228 @@ private fun YearMonth.title() = format(DateTimeFormatter.ofPattern("MMMM yyyy",L
     }
 }
 
+private val views = listOf("Entries","Categories","Merchants","Accounts","Methods")
+
 @Composable fun Review(m: JournalModel, scroll: LazyListState, inner: LazyListState) {
     val scope = rememberCoroutineScope()
     val month = m.month
-    val rows = remember(m.book,month,m.search) { m.book!!.period(month,m.search) }
-    val groups = remember(rows, m.section) { rows.breakdown(m.section) }
+    val book = m.book!!
+    val section = m.section
+    val rows = remember(book,month,m.search) { book.period(month,m.search) }
+    val groups = remember(rows,section,book.sources) { rows.breakdown(section,book) }
     val drill = m.filter.isNotEmpty()
     val result = if (drill) groups.firstOrNull { it.label == m.filter }?.records.orEmpty() else rows
+    val earlier = remember(book,month,m.search,section,m.filter) {
+        book.period(month.minusMonths(1),m.search).filter {
+            !drill || (it.isSpending() && it.groupLabel(section,book) == m.filter)
+        }
+    }
     fun reset() { scope.launch { scroll.scrollToItem(0) } }
     val spending = result.sumOf { it.spent() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 14.dp)) {
-        if (drill) Top(m.filter) { m.back() }
-        else Top("Review", if (m.searching) R.drawable.ic_x else R.drawable.ic_search,
+    val largest = groups.maxOfOrNull { abs(it.spent) }?.coerceAtLeast(1) ?: 1L
+    val saved = m.prefs.savedReport
+    val pinned = drill && saved == m.filter && m.prefs.savedGroup == section
+    Column(Modifier.fillMaxSize().padding(horizontal=20.dp).padding(top=12.dp)) {
+        if (drill) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                RoundIcon(R.drawable.ic_chevron_left,"Back to report") { m.back() }
+                Heading(m.filter,27,Modifier.weight(1f))
+                RoundIcon(if (pinned) R.drawable.ic_circle_check else R.drawable.ic_pin,
+                    if (pinned) "Unpin report" else "Pin report") {
+                    m.settings(m.prefs.copy(savedReport=if (pinned) null else m.filter,savedGroup=if(pinned) null else section)) {
+                        m.tell(if (pinned) "Report unpinned" else "Pinned in Review")
+                    }
+                }
+            }
+        } else Top("Review", if (m.searching) R.drawable.ic_x else R.drawable.ic_search,
             if (m.searching) "Close search" else "Search") {
             m.searching = !m.searching
             m.search = ""
             reset()
         }
-        if (m.searching && !drill) Input("Merchant, category, note or amount",m.search) { m.search = it; reset() }
+        if (m.searching && !drill) Input("Merchant, account, note or amount",m.search) { m.search = it; reset() }
         MonthPicker(m) { reset() }
         LazyColumn(Modifier.fillMaxWidth(), state = if (drill) inner else scroll, contentPadding = PaddingValues(bottom = 14.dp)) {
             item {
-                Spacer(Modifier.height(8.dp))
-                SpendingChart(m,result,spending)
+                Spacer(Modifier.height(6.dp))
+                SpendingChart(m,result,earlier,spending)
                 Spacer(Modifier.height(12.dp))
             }
             if (!drill) item {
-                Segments(listOf("Entries","Categories","Merchants"),m.section) { m.section = it; reset() }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val fit = maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.05f
+                    val shape = RoundedCornerShape(16.dp)
+                    val viewBar = Modifier.fillMaxWidth().clip(shape).background(colors.surface)
+                    Row(if (fit) viewBar else viewBar.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.SpaceEvenly) {
+                        listOf(0,3,1,4,2).forEach { index ->
+                            val on = section == index
+                            Box(Modifier.heightIn(min=48.dp).clip(shape)
+                                .background(if (on) colors.accent else Color.Transparent)
+                                .semantics { selected = on }.clickable { m.section = index; reset() }
+                                .padding(horizontal=if (fit) 6.dp else 12.dp,vertical=8.dp),
+                                contentAlignment=Alignment.Center) {
+                                Label(views[index],if(fit) 12 else 14,if(on) colors.on else colors.text,600)
+                            }
+                        }
+                    }
+                }
+                if (saved != null && m.prefs.savedGroup in 1..4 && m.search.isEmpty()) {
+                    Option(R.drawable.ic_pin,"Pinned · $saved") {
+                        m.section = requireNotNull(m.prefs.savedGroup)
+                        m.filter = saved
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
             }
-            if (result.isEmpty() || (m.section != 0 && groups.isEmpty())) {
+            if (result.isEmpty() || (section != 0 && groups.isEmpty())) {
                 item { EmptyState(R.drawable.ic_receipt_text, if (m.search.isEmpty()) "No spending yet" else "No matches",
                     if (m.search.isEmpty()) "Expenses for " + month.title() + " will appear here." else "Try a different word or month.") }
-            } else if (m.section == 0 || drill) {
+            } else if (section == 0 || drill) {
                 items(result,key = { it.id }) { row ->
-                    Purchase(m,row,LocalDate.parse(row.day).print("d MMM") + " · " + row.payment + if (row.merchant.isBlank()) "" else " · " + row.category)
-                    HorizontalDivider(color = colors.rule)
+                    Purchase(m,row,LocalDate.parse(row.day).print("d MMM") + " · " + book.paidWith(row) +
+                        if (row.merchant.isBlank()) "" else " · " + row.category)
+                    HorizontalDivider(color=colors.rule)
                 }
-            } else items(groups,key = { it.label }) { group ->
-                val n = group.records.size
-                val share = if (spending > 0 && group.spent >= 0 && !m.hidden) " · " + Math.round(group.spent * 100.0 / spending) + "%" else ""
-                RecordRow(group.records.first().category, group.label, (if (n == 1) "1 entry" else "$n entries") + share,
-                    m.label(-group.spent),group.spent < 0) { m.filter = group.label }
-                HorizontalDivider(color = colors.rule)
+            } else {
+                if (section == 4 && !m.hidden && spending > 0 && groups.all { it.spent > 0 }) item {
+                    Row(Modifier.fillMaxWidth().padding(vertical=12.dp).height(16.dp).clip(RoundedCornerShape(9.dp)),
+                        horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                        groups.forEachIndexed { index,g ->
+                            Box(Modifier.weight(g.spent.toFloat()/spending).fillMaxHeight().background(barColor(index)))
+                        }
+                    }
+                }
+                itemsIndexed(groups,key={_,g -> g.label}) { index,group ->
+                    val n = group.records.size
+                    val share = if (spending > 0 && group.spent in 0..spending && !m.hidden)
+                        " · " + Math.round(group.spent * 100.0 / spending) + "%" else ""
+                    val ratio by animateFloatAsState(abs(group.spent) / largest.toFloat(),
+                        tween(if(m.prefs.reduced) 0 else 240),label="Share")
+                    Column(Modifier.fillMaxWidth().clickable { m.filter = group.label }.padding(vertical=12.dp),
+                        verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                            if (section == 1) Badge(group.label)
+                            else if (section >= 3) {
+                                val first = group.records.first()
+                                val icon = if (section == 4) first.choice().icon() else when (book.source(first.sourceId)?.type) {
+                                    SourceType.Bank -> R.drawable.ic_landmark
+                                    SourceType.Card, SourceType.RuPay -> R.drawable.ic_credit_card
+                                    null -> if (first.payment == "Cash") R.drawable.ic_banknote else R.drawable.ic_wallet_minimal
+                                }
+                                Glyph(icon,20,colors.accent)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Label(group.label,16,weight=700,lines=2)
+                                Label((if(n == 1) "1 entry" else "$n entries")+share,13,colors.faint)
+                            }
+                            Label(m.label(group.spent),16,weight=600,modifier=Modifier.widthIn(max=140.dp))
+                            Glyph(R.drawable.ic_chevron_right,16,colors.faint)
+                        }
+                        if (!m.hidden) Box(Modifier.fillMaxWidth().height(7.dp).background(colors.rule,RoundedCornerShape(6.dp))) {
+                            Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().background(
+                                if(group.spent < 0) colors.alert else barColor(index), RoundedCornerShape(6.dp)))
+                        }
+                    }
+                }
             }
+        }
+    }
+    if (m.panel == Panel.Day) {
+        val day = month.atDay(m.chartDay.coerceIn(1,month.lengthOfMonth()))
+        val purchases = result.filter { it.day == day.toString() && it.isSpending() }
+        Sheet(m,day.print("d MMMM")) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                if (day.dayOfMonth > 1) RoundIcon(R.drawable.ic_chevron_left,"Previous day") { m.chartDay-- }
+                else Spacer(Modifier.size(48.dp))
+                Label(m.label(purchases.sumOf { it.spent() })+" net spent",18,weight=600,modifier=Modifier.weight(1f),center=true)
+                if (day.dayOfMonth < month.lengthOfMonth() && day < m.today)
+                    RoundIcon(R.drawable.ic_chevron_right,"Next day") { m.chartDay++ }
+                else Spacer(Modifier.size(48.dp))
+            }
+            if (purchases.isEmpty()) Label("No purchases on this day.",15,colors.faint)
+            purchases.forEach { Purchase(m,it) }
         }
     }
 }
 
-@Composable private fun SpendingChart(m: JournalModel, rows: List<Entry>, spending: Long) {
-    val daily = remember(rows,m.month,m.today) { rows.dailySpending(m.month,m.today) }
-    val peak = daily.maxOf { abs(it) }.coerceAtLeast(1)
+@Composable private fun barColor(index: Int): Color {
+    val dark = colors.night
+    return when (index%4) {
+        0 -> colors.accent
+        1 -> Color(if (dark) 0xff8fcebc else 0xff438477)
+        2 -> Color(if (dark) 0xffffc690 else 0xffbf7942)
+        else -> Color(if (dark) 0xffbab5f8 else 0xff8173ae)
+    }
+}
+
+@Composable private fun SpendingChart(m: JournalModel, rows: List<Entry>, earlier: List<Entry>, spending: Long) {
+    val series = remember(rows,earlier,m.month,m.today) { spendingSeries(m.month,m.today,rows,earlier) }
+    val days = series.now.lastIndex
+    val previous = m.month.minusMonths(1).atDay(1).print("MMM")
     val income = rows.filter { it.kind == Kind.Income }.sumOf { it.amount }
+    val main = colors.accent
+    val other = if (colors.night) Color(0xffedbb93) else Color(0xffa05625)
+    val rule = colors.rule
+    val delta = series.change
+    val reveal = remember(series) { Animatable(if (m.prefs.reduced) 1f else 0f) }
+    LaunchedEffect(reveal) { reveal.animateTo(1f,tween(if (m.prefs.reduced) 0 else 380)) }
+    fun openDay(day: Int) { m.chartDay=day.coerceIn(1,days); m.panel=Panel.Day }
     CardGroup {
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Label(if (m.search.isBlank()) "Net spending" else "Matching spend", 16,weight = 600)
-            Label("1–" + daily.size + " " + m.month.atDay(1).print("MMM"),14,colors.faint)
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Label(if (m.search.isBlank()) "Net spending" else "Matching spend",15,weight=600)
+            Label("1–$days " + m.month.atDay(1).print("MMM"),14,colors.faint)
         }
-        Label(m.label(spending),if (m.label(spending).length < 10) 44 else 30,weight = 600)
+        Label(m.label(spending),if (m.label(spending).length < 10) 40 else 28,weight=600)
         if (income > 0) Label("Income  +" + m.label(income),14,colors.accent)
-        if (!m.hidden && rows.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().height(70.dp).padding(top = 14.dp).semantics {
-                contentDescription = "Daily net spending. Highest absolute change " + m.label(peak)
-            }, horizontalArrangement = Arrangement.spacedBy(if (daily.size > 20) 3.dp else 6.dp), verticalAlignment = Alignment.Bottom) {
-                daily.forEachIndexed { index, value ->
-                    val height by animateFloatAsState((abs(value) / peak.toFloat()).coerceAtLeast(.05f),tween(if (m.prefs.reduced) 0 else 230), label = "Spending")
-                    val color = when {
-                        value == 0L -> colors.rule
-                        value < 0 -> if (colors.night) Color(0xffffd2a3) else Color(0xff975127)
-                        index == daily.lastIndex -> colors.accent
-                        colors.night -> Color(0xff81ac93)
-                        else -> Color(0xff618871)
+        if (!m.hidden && (rows.isNotEmpty() || earlier.isNotEmpty())) {
+            val old = series.before.last()
+            val percent = if (old > 0) " (" + String.format(Locale.ENGLISH,"%.1f",abs(delta)*100.0/old) + "%)" else ""
+            Label(when {
+                delta == 0L -> "Unchanged"
+                else -> m.label(abs(delta)) + (if(delta > 0) " more" else " less") + percent
+            } + " vs 1–${series.before.lastIndex} $previous",14,colors.faint,600)
+            val daily = series.now.zipWithNext { a,b -> b-a }
+            Canvas(Modifier.fillMaxWidth().height(103.dp).padding(vertical=10.dp)
+                .semantics {
+                    contentDescription = "Cumulative spending. Previous period " + m.label(old) + ". Daily changes. " +
+                        daily.mapIndexed { i,d -> "Day ${i+1} " + m.label(d) }.joinToString(", ")
+                    onClick("View last day") { openDay(days); true }
+                }.pointerInput(days) { detectTapGestures { p -> openDay(Math.round(p.x / size.width * days)) } }) {
+                val range = (series.ceiling - series.floor).coerceAtLeast(1)
+                fun y(v: Long) = size.height * (series.ceiling - v) / range.toFloat()
+                val step = (size.width-8.dp.toPx()) / days
+                fun x(i: Int) = 4.dp.toPx()+i*step
+                listOf(0f,.5f,1f).forEach { f ->
+                    drawLine(rule,Offset(0f,size.height*f),Offset(size.width,size.height*f),1.dp.toPx())
+                }
+                if (series.floor < 0) drawLine(other.copy(alpha=.5f),Offset(0f,y(0)),Offset(size.width,y(0)))
+                fun plot(values: List<Long>,current: Boolean) {
+                    val path = Path().apply {
+                        moveTo(x(0),y(0))
+                        for (i in 1..values.lastIndex) lineTo(x(i),y(values[i]))
                     }
-                    Box(Modifier.weight(1f).fillMaxHeight(height).background(color,RoundedCornerShape(8.dp)))
+                    val color = if (current) main else other
+                    val dash = if (current) null else PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(),5.dp.toPx()))
+                    drawPath(path,color,style=Stroke((if(current) 3.dp else 2.dp).toPx(),cap=StrokeCap.Round,pathEffect=dash))
+                    if (current) {
+                        path.lineTo(x(values.lastIndex),size.height)
+                        path.lineTo(x(0),size.height)
+                        path.close()
+                        drawPath(path,Brush.verticalGradient(listOf(color.copy(alpha=.21f),Color.Transparent)))
+                        drawCircle(color,4.dp.toPx(),Offset(x(values.lastIndex),y(values.last())))
+                    }
+                }
+                clipRect(top=-10.dp.toPx(),right=size.width*reveal.value,bottom=size.height+10.dp.toPx()) {
+                    plot(series.before,false)
+                    plot(series.now,true)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp),horizontalArrangement = Arrangement.SpaceBetween) {
-                Label(m.month.atDay(1).print("d MMM"),13,colors.faint)
-                Label(m.month.atDay(daily.size).print("d MMM"),13,colors.faint)
+            Row(Modifier.fillMaxWidth().padding(bottom=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                Label("━  " + m.month.atDay(1).print("MMM"),13,main,600)
+                Label("┄  $previous",13,other,600)
+                Label("Tap a day",13,colors.faint)
             }
         }
     }

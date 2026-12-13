@@ -17,6 +17,10 @@ dependencyResolutionManagement {
         google()
         maven(url = "https://maven-central.storage-download.googleapis.com/maven2")
         mavenCentral()
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") }
+            filter { includeGroup("cz.adaptech.tesseract4android") }
+        }
     }
 }
 rootProject.name = "Cointrack"

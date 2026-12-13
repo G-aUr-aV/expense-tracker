@@ -1,0 +1,113 @@
+package dev.gaurav.cointrack
+
+import org.junit.Test
+import org.junit.Assert.*
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+
+class WalletTest {
+    private val prefs = Preferences(currency="INR")
+    private val bank = Source(name="HDFC Salary",type=SourceType.Bank)
+    private val card = Source(name="Axis RuPay",type=SourceType.RuPay,closing=31,due=15)
+    private val today = LocalDate.of(2026,12,13)
+    private val base = Entry(amount=24000,category="Dining out",payment="UPI",merchant="Udupi Café",
+        day=today.toString(),sourceId=bank.id)
+    private val visit = Routine(merchant=base.merchant,category="Coffee",sourceId=card.id,method="Card",rule=true)
+    private fun data(rows: List<Entry>) = Ledger(prefs,rows,emptyList(),listOf(bank,card))
+    @Test fun onlyConfidentLearnedChoicesAndExplicitRules() {
+        val rows = (0..4).map { base.copy(id="visit$it") }
+        val book = data(rows)
+        assertEquals(bank.choice(),book.suggest(" udupi café ").payment)
+        assertNull(data(rows.take(3)).suggest(base.merchant).payment)
+        val mixed = listOf(base.withPayment(card.choice())) + rows.drop(1)
+        assertEquals("4 of last 5 visits",data(mixed).suggest(base.merchant).reason)
+        assertNull(data(mixed.take(1) + mixed).suggest(base.merchant).payment)
+        assertNull(book.copy(prefs=prefs.copy(learn=false)).suggest(base.merchant).payment)
+        val rule = book.copy(routines=listOf(visit)).suggest(base.merchant)
+        assertEquals(card.choice("Card"),rule.payment)
+        assertEquals("Coffee",rule.category)
+        val archived = book.copy(sources=listOf(bank.copy(archived=true),card))
+        assertNull(archived.suggest(base.merchant).payment)
+        assertEquals(card.id,archived.quickChoices().first().sourceId)
+        assertEquals(bank.name,archived.account(base.choice()))
+        assertNull(archived.suggest("").payment)
+    }
+    @Test fun purchaseTrackedOnceInBothViews() {
+        val purchase = base.copy(sourceId=card.id)
+        val secondary = purchase.copy(id="second",payment="Card",amount=13000)
+        val refund = purchase.copy(id="refund",kind=Kind.Refund,parent=purchase.id,amount=3000)
+        val transfer = base.copy(id="pay",kind=Kind.Transfer,category="Card payment",amount=34000,
+            destination=card.id,statement="2026-11-30")
+        val book = data(listOf(purchase,secondary,refund,transfer))
+        book.validate()
+        assertTrue(book.settled(card,card.closedCycle(today)))
+        val accounts = book.entries.breakdown(3,book)
+        assertEquals("Axis RuPay",accounts.single().label)
+        assertEquals(34000L,accounts.single().spent)
+        assertEquals(3,accounts.single().records.size)
+        val methods = book.entries.breakdown(4,book)
+        assertEquals(listOf(21000L,13000L),methods.map { it.spent })
+        assertEquals(34000L,book.entries.sumOf { it.spent() })
+        assertEquals(4,book.period(YearMonth.from(today),"Axis").size)
+        assertThrows(IllegalArgumentException::class.java) { data(listOf(base.copy(payment="Card"))).validate() }
+        assertThrows(IllegalArgumentException::class.java) { data(listOf(transfer.copy(destination=bank.id))).validate() }
+    }
+    @Test fun cyclesClampAndAdvanceWithoutDateDrift() {
+        val feb = card.cycle(YearMonth.of(2028,2))
+        assertEquals("2028-02-01",feb.start.toString())
+        assertEquals("2028-02-29",feb.end.toString())
+        assertEquals("2028-03-15",feb.due.toString())
+        val r = visit.copy(frequency=Frequency.Monthly,amount=12000,firstDue="2028-01-31")
+        val paid = base.copy(routineId=r.id,occurrence="2028-02-29")
+        assertEquals("2028-03-31",r.nextDue(listOf(paid)).toString())
+        assertEquals("2028-01-31",r.nextDue(emptyList()).toString())
+        assertEquals("2028-02-07",r.copy(frequency=Frequency.Weekly).nextDue(listOf(paid.copy(occurrence=r.firstDue))).toString())
+        assertEquals("2029-01-31",r.copy(frequency=Frequency.Yearly).nextDue(listOf(paid.copy(occurrence=r.firstDue))).toString())
+        assertEquals(1,data(listOf(base)).dueSoon(today))
+        assertEquals(2,data(listOf(base)).copy(routines=listOf(r.copy(firstDue="2026-12-13"))).dueSoon(today))
+    }
+    @Test fun chartsCompareMatchingDaysAndIncludeNegativeRefunds() {
+        val before = listOf(base.copy(day="2026-11-13"),base.copy(day="2026-11-14"))
+        val series = spendingSeries(YearMonth.from(today),today,listOf(base.copy(kind=Kind.Refund)),before)
+        assertEquals(14,series.now.size)
+        assertEquals(-48000L,series.change)
+        assertEquals(-24000L,series.floor)
+        assertEquals(24000L,series.ceiling)
+        val march = spendingSeries(YearMonth.of(2026,3),today,emptyList(),emptyList())
+        assertEquals(29,march.before.size)
+    }
+    @Test fun receiptKeepsOnlyDraftAndDigest() {
+        val first = parseReceipt("Paid ₹1,240.50 to Udupi Café via UPI\n12 Dec 2026\nUTR: 9988776655","INR",today)
+        assertEquals("Udupi Café",first.merchant)
+        assertEquals(124050L,first.amount)
+        assertEquals(today.minusDays(1),first.date)
+        assertEquals(64,first.reference!!.length)
+        val copy = parseReceipt("Paid to Udupi Café\nAmount: Rs. 1240.50\nUPI transaction ID: 9988776655","INR",today)
+        assertEquals(first.reference,copy.reference)
+        assertEquals(first.amount,copy.amount)
+        assertEquals(first.merchant,copy.merchant)
+        assertTrue(base.copy(receiptHash=copy.reference).matchesReceipt(base.copy(receiptHash=first.reference,amount=200)))
+        assertFalse(base.matchesReceipt(base.copy(amount=250)))
+        assertNull(parseReceipt("UTR 123456789012", "INR",today).amount)
+        assertNull(parseReceipt("31/02/2026", "INR",today).date)
+    }
+    @Test fun backupCarriesRulesAndOldDataStaysUnassigned() {
+        val archive = data(listOf(base.copy(waiting=true))).copy(routines=listOf(visit))
+        val pass = "fixture-password".toCharArray()
+        assertEquals(archive, Archive.read(Archive.encrypt(archive,pass).inputStream(),pass))
+        val old = Json.decodeFromString<Ledger>("""{"prefs":{"currency":"INR"},"entries":[{"category":"Dining out","payment":"UPI","amount":24000}],"limits":[]}""")
+        old.validate()
+        assertNull(old.entries.single().sourceId)
+        assertTrue(old.sources.isEmpty())
+        assertEquals(1,archive.pendingRefunds().size)
+        val stream = ByteArrayOutputStream()
+        Workbook.write(stream,archive,"2026-12")
+        ZipInputStream(stream.toByteArray().inputStream()).use { z ->
+            while (z.nextEntry != null) if (z.readBytes().decodeToString().contains(bank.name)) return
+        }
+        fail("Missing account nickname")
+    }
+}

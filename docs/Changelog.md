@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 · Google sync · version code 3
+
+- Added optional Google Drive backups encrypted on the phone and a separate switch for monthly Google Sheets and Excel reports. Local entry works without an account or connection. Android schedules retries after connectivity returns.
+- Restored Overview, Transactions and Budget from the original workbook idea and added Accounts. Refunds, transfers, card payments, incoming funds and awaiting refunds have explicit columns.
+- New backups use the .cointrack extension. Older .grove archives still open with the same password. Sync settings and credentials remain local.
+
+## 0.2.0 · Quick pick · version code 2
+
+- Added named bank accounts, credit cards and dual-method RuPay cards. The keypad offers a second payment choice and learns from explicit merchant history. Manual choices win.
+- Added reusable routines, merchant rules, launcher shortcuts, subscriptions, optional payment reminders and refund follow-up.
+- Added cumulative charts, comparisons with the same days of the previous month, account and method reports, day details and a pinned report. Transfers and card bill payments stay outside net spending.
+- Added local review of shared text and screenshots with duplicate checks. No SMS or Internet permission.
+- Room upgrades the original Grove ledger in place. Unassigned entries retain their previous payment labels. Backups preserve wallet data and Excel includes account names.
+
+## 0.1.0 · Grove
 
 - Introduced Cointrack 0.1.0 (version code 1), the first Grove development build for Android 8.0 and newer.
 - Added Daylight and Night, a quick keypad, repeat purchases, linked refunds, optional reflections, review and category budgets.
