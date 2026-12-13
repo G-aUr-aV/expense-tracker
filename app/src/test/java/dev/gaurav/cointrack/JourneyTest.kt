@@ -24,12 +24,17 @@ class JourneyTest {
     }
     private fun tap(name: String) = ui.onNodeWithText(name).performClick()
     private fun icon(name: String) = ui.onNodeWithContentDescription(name).performClick()
-    private fun capture(name: String) {
+    private fun capture(name: String, sheet: Boolean=false) {
         ui.waitForIdle()
         ui.runOnIdle {
             val root = ui.activity.window.decorView
             val image = Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
-            root.draw(Canvas(image))
+            val canvas=Canvas(image)
+            root.draw(canvas)
+            if(sheet) {
+                val window=android.view.inspector.WindowInspector.getGlobalWindowViews().last { it!=root }
+                window.draw(canvas)
+            }
             val file = File("build/reports/grove/$name.png")
             file.parentFile!!.mkdirs()
             file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }
@@ -147,6 +152,7 @@ class JourneyTest {
         tap("Udupi Café")
         await("4 of last 5 visits")
         capture("quick-pick")
+        tap("HDFC Salary")
         tap("SBI Daily")
         tap("Udupi Café")
         tap("Metro")
@@ -182,6 +188,130 @@ class JourneyTest {
         ui.runOnIdle { Assert.assertEquals(model.today,renewal.nextDue(model.entries)) }
     }
 
+    @Test fun addCardsSwitchPaymentAndKeepMerchant() {
+        begin()
+        tap("Add account")
+        tap("Credit")
+        capture("catalog",true)
+        tap("Amazon Pay ICICI Bank Credit Card")
+        ui.onAllNodes(hasSetTextAction())[1].performTextInput("0042")
+        capture("card-details",true)
+        ui.onNodeWithText("Add to wallet").performScrollTo().performClick()
+        await("Wallet updated")
+        tap("Wallet")
+        await("•• 0042")
+        tap("Debit")
+        tap("Add account")
+        tap("HDFC Bank")
+        ui.onAllNodes(hasSetTextAction())[1].performTextInput("1209")
+        ui.onNodeWithText("Add to wallet").performScrollTo().performClick()
+        await("•• 1209")
+        icon("Add expense")
+        tap("6");tap("8");tap("4")
+        tap("Merchant")
+        capture("merchants",true)
+        tap("Amazon Now")
+        ui.runOnIdle { Assert.assertEquals("Groceries",model.draft!!.row.category) }
+        tap("Amazon Pay ICICI")
+        tap("Debit")
+        tap("HDFC Bank debit")
+        tap("Save ₹684")
+        await("Undo")
+        ui.runOnIdle {
+            val entry=model.entries.single()
+            Assert.assertEquals("Debit card",entry.payment)
+            Assert.assertEquals("Amazon Now",entry.merchant)
+            Assert.assertEquals("1209",model.book!!.source(entry.sourceId)?.lastFour)
+        }
+    }
+
+    @Test fun dualRouteCreditCardAndManualMerchantChoice() {
+        begin()
+        val bank=Source(name="Axis",type=SourceType.Bank)
+        val card=Source(name="CRED IndusInd",type=SourceType.RuPay,product="cred",lastFour="5123",preferred="Card")
+        ui.runOnIdle {
+            model.change {
+                save(bank)
+                save(card)
+                save(Routine(merchant="Amazon",category="Bills",sourceId=bank.id,method="UPI",rule=true))
+            }
+        }
+        ui.waitUntil(5000) { model.book!!.sources.size==2 }
+        icon("Add expense")
+        tap("5");tap("9")
+        tap("Axis")
+        tap("Credit")
+        ui.onNodeWithText("RuPay").assertDoesNotExist()
+        ui.onAllNodesWithText("UPI").onLast().performClick()
+        await("UPI · •• 5123")
+        tap("Merchant")
+        tap("Amazon")
+        ui.runOnIdle {
+            Assert.assertEquals("Bills",model.draft!!.row.category)
+            Assert.assertEquals(card.choice("UPI"),model.draft!!.row.choice())
+        }
+        tap("Save ₹59")
+        await("Undo")
+        await("₹59")
+        ui.runOnIdle {
+            Assert.assertEquals("UPI",model.entries.single().payment)
+            Assert.assertEquals(5900L,model.entries.single().spent())
+        }
+    }
+
+    @Test fun fullWalletAndBankUpgrade() {
+        begin()
+        val day=LocalDate.of(2026,12,13)
+        val axis=Source(name="Axis Bank",type=SourceType.Bank,preferred="Bank",pinned=true)
+        val hdfc=Source(name="HDFC Bank",type=SourceType.Bank,preferred="UPI")
+        val cards=creditCards.mapIndexed { i,p ->
+            Source(name=p.short,product=p.key,type=if(p.dual) SourceType.RuPay else SourceType.Card,
+                lastFour=listOf("0042","3401","6310","8219","7056","2345","9128","6558","5201")[i])
+        }
+        val rows=listOf("Blinkit","Uber","Amazon","BookMyShow","Rapido","Myntra","Decathlon").mapIndexed { i,name ->
+            val source=listOf(axis,cards[1],cards[0],hdfc,cards[2],cards[3],cards[5])[i]
+            Entry(amount=listOf(385L, 212, 849, 540, 113, 1780, 2200)[i]*100,
+                category=merchantBrand(name)!!.category,merchant=name,sourceId=source.id,
+                payment=if(i==0) "Bank" else source.choice().method,day=day.minusDays(if(i<4) 0L else 2L).toString(),
+                created=100L-i)
+        }
+        ui.runOnIdle {
+            model.today=day
+            model.change { save(axis);save(hdfc);cards.forEach { save(it) };insert(rows) }
+        }
+        await("₹1,986")
+        capture("today-night")
+        icon("Add expense")
+        tap("6");tap("8");tap("4")
+        tap("Merchant")
+        tap("Amazon Now")
+        await("Axis Bank")
+        capture("purchase")
+        tap("Axis Bank")
+        ui.onAllNodes(hasText("Axis Bank") and isSelectable()).assertCountEquals(1)
+        ui.onAllNodes(hasText("HDFC Bank") and isSelectable()).assertCountEquals(1)
+        ui.onNodeWithText("Bank").assertDoesNotExist()
+        ui.onNodeWithText("RuPay").assertDoesNotExist()
+        capture("upi",true)
+        tap("Credit")
+        capture("cards",true)
+        ui.onNodeWithText("Sapphiro Amex").performScrollTo().performClick()
+        await("Sapphiro Amex")
+        await("Card · •• 6310")
+        capture("selected-card")
+        tap("Save ₹684")
+        await("₹2,670")
+        tap("Wallet")
+        tap("Credit")
+        ui.runOnIdle { model.dismiss() }
+        capture("wallet-cards")
+        ui.runOnIdle { model.settings(model.prefs.copy(theme="Daylight")) }
+        ui.waitUntil(5000) { model.prefs.theme=="Daylight" }
+        capture("wallet-day")
+        tap("Today")
+        capture("today-day")
+    }
+
     @Test fun sharedPaymentRequiresReviewAndChecksDuplicates() {
         begin()
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
@@ -203,10 +333,12 @@ class JourneyTest {
         begin()
         icon("Add expense")
         tap("5"); tap("0")
-        tap("Add bank or card")
+        tap("Add")
+        tap("Other bank")
         ui.onNode(hasSetTextAction()).performTextInput("SBI Daily")
         ui.onNodeWithText("Add and use").performScrollTo().performClick()
-        await("Your choice")
+        ui.waitUntil(5000) { model.panel == null && model.draft?.row?.sourceId != null }
+        await("SBI Daily")
         tap("Save ₹50")
         await("₹50 saved · SBI Daily · UPI")
         tap("Wallet")
@@ -257,6 +389,7 @@ class JourneyTest {
         ui.mainClock.advanceTimeBy(550)
         capture("day-drill")
         ui.runOnIdle { model.openWallet() }
+        tap("Credit")
         ui.onNodeWithText("Card statements").performScrollTo()
         ui.onAllNodesWithText("Axis RuPay").onLast().performScrollTo().performClick()
         await("Record full bill payment")

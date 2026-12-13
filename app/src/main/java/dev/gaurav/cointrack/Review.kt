@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,9 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -103,24 +99,33 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
                 Spacer(Modifier.height(12.dp))
             }
             if (!drill) item {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val fit = maxWidth >= 340.dp && LocalDensity.current.fontScale <= 1.05f
-                    val shape = RoundedCornerShape(16.dp)
-                    val viewBar = Modifier.fillMaxWidth().clip(shape).background(colors.surface)
-                    Row(if (fit) viewBar else viewBar.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement=Arrangement.SpaceEvenly) {
-                        listOf(0,3,1,4,2).forEach { index ->
-                            val on = section == index
-                            Box(Modifier.heightIn(min=48.dp).clip(shape)
-                                .background(if (on) colors.accent else Color.Transparent)
-                                .semantics { selected = on }.clickable { m.section = index; reset() }
-                                .padding(horizontal=if (fit) 6.dp else 12.dp,vertical=8.dp),
-                                contentAlignment=Alignment.Center) {
-                                Label(views[index],if(fit) 12 else 14,if(on) colors.on else colors.text,600)
+                var more by remember { mutableStateOf(false) }
+                val third=if(section in listOf(2,4)) section else 1
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(20.dp)) {
+                        listOf(0,3,third).forEach { index ->
+                            val on=section==index
+                            Box(Modifier.heightIn(min=48.dp).semantics { selected=on }
+                                .clickable { m.section=index;reset() },contentAlignment=Alignment.Center) {
+                                Label(views[index],15,if(on) colors.accent else colors.faint,if(on) 700 else 500)
+                                if(on) Box(Modifier.align(Alignment.BottomCenter).size(32.dp,3.dp)
+                                    .background(colors.accent,RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    }
+                    Box {
+                        Row(Modifier.heightIn(min=48.dp).clickable { more=true }.padding(start=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Label("More",14,colors.faint,600)
+                            Glyph(R.drawable.ic_chevron_down,16,colors.faint)
+                        }
+                        DropdownMenu(expanded=more,onDismissRequest={more=false},containerColor=colors.surface) {
+                            listOf(1,2,4).forEach { index ->
+                                DropdownMenuItem(text={ Label(views[index]) },onClick={ more=false;m.section=index;reset() })
                             }
                         }
                     }
                 }
+                HorizontalDivider(color=colors.rule)
                 if (saved != null && m.prefs.savedGroup in 1..4 && m.search.isEmpty()) {
                     Option(R.drawable.ic_pin,"Pinned · $saved") {
                         m.section = requireNotNull(m.prefs.savedGroup)
@@ -134,19 +139,11 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
                     if (m.search.isEmpty()) "Expenses for " + month.title() + " will appear here." else "Try a different word or month.") }
             } else if (section == 0 || drill) {
                 items(result,key = { it.id }) { row ->
-                    Purchase(m,row,LocalDate.parse(row.day).print("d MMM") + " · " + book.paidWith(row) +
+                    Purchase(m,row,LocalDate.parse(row.day).print("d MMM") + " · " + book.receiptLabel(row) +
                         if (row.merchant.isBlank()) "" else " · " + row.category)
                     HorizontalDivider(color=colors.rule)
                 }
             } else {
-                if (section == 4 && !m.hidden && spending > 0 && groups.all { it.spent > 0 }) item {
-                    Row(Modifier.fillMaxWidth().padding(vertical=12.dp).height(16.dp).clip(RoundedCornerShape(9.dp)),
-                        horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                        groups.forEachIndexed { index,g ->
-                            Box(Modifier.weight(g.spent.toFloat()/spending).fillMaxHeight().background(barColor(index)))
-                        }
-                    }
-                }
                 itemsIndexed(groups,key={_,g -> g.label}) { index,group ->
                     val n = group.records.size
                     val share = if (spending > 0 && group.spent in 0..spending && !m.hidden)
@@ -156,24 +153,22 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
                     Column(Modifier.fillMaxWidth().clickable { m.filter = group.label }.padding(vertical=12.dp),
                         verticalArrangement=Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            if (section == 1) Badge(group.label)
-                            else if (section >= 3) {
-                                val first = group.records.first()
-                                val icon = if (section == 4) first.choice().icon() else when (book.source(first.sourceId)?.type) {
-                                    SourceType.Bank -> R.drawable.ic_landmark
-                                    SourceType.Card, SourceType.RuPay -> R.drawable.ic_credit_card
-                                    null -> if (first.payment == "Cash") R.drawable.ic_banknote else R.drawable.ic_wallet_minimal
-                                }
-                                Glyph(icon,20,colors.accent)
+                            val first=group.records.first()
+                            val source=book.source(first.sourceId)
+                            when {
+                                section==1 -> Badge(group.label)
+                                section==2 -> MerchantIcon(group.label,first.category)
+                                section==3 && source!=null -> SourceIcon(source.productDetails(),source.type!=SourceType.Bank,52)
+                                else -> Glyph(first.choice().icon(),21,colors.accent)
                             }
                             Column(Modifier.weight(1f)) {
-                                Label(group.label,16,weight=700,lines=2)
+                                Label(if(section==3 && source!=null) source.displayName() else group.label,16,weight=700,lines=2)
                                 Label((if(n == 1) "1 entry" else "$n entries")+share,13,colors.faint)
                             }
                             Label(m.label(group.spent),16,weight=600,modifier=Modifier.widthIn(max=140.dp))
                             Glyph(R.drawable.ic_chevron_right,16,colors.faint)
                         }
-                        if (!m.hidden) Box(Modifier.fillMaxWidth().height(7.dp).background(colors.rule,RoundedCornerShape(6.dp))) {
+                        if (!m.hidden) Box(Modifier.fillMaxWidth().height(5.dp).background(colors.rule,RoundedCornerShape(6.dp))) {
                             Box(Modifier.fillMaxWidth(ratio).fillMaxHeight().background(
                                 if(group.spent < 0) colors.alert else barColor(index), RoundedCornerShape(6.dp)))
                         }
@@ -289,7 +284,7 @@ private val views = listOf("Entries","Categories","Merchants","Accounts","Method
     fun edit(name: String = "") { m.budgetCategory = name; m.panel = Panel.Limit }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 22.dp), contentPadding = PaddingValues(vertical = 14.dp)) {
         item {
-            Top("Budgets",R.drawable.ic_circle_plus,"New limit") { edit() }
+            Heading("Budgets",30,Modifier.padding(vertical=8.dp))
             MonthPicker(m)
             if (limits.isEmpty()) EmptyState(R.drawable.ic_piggy_bank,"Set your first limit","Choose one category and a monthly amount. Change it at any time.")
             else {

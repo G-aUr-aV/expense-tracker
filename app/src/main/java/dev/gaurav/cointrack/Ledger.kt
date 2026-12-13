@@ -11,7 +11,7 @@ import java.util.UUID
 
 val expenses = listOf("Dining out", "Transport", "Groceries", "Coffee", "Shopping", "Bills", "Health", "Leisure", "Other")
 val incomes = listOf("Salary", "Freelance", "Gift", "Interest", "Other income")
-val payments = listOf("UPI", "Card", "Cash", "Bank")
+val payments = listOf("UPI", "Card", "Cash", "Bank", "Debit card")
 val currencies = linkedMapOf("INR" to "Indian rupee", "USD" to "US dollar", "EUR" to "Euro", "GBP" to "British pound", "AED" to "UAE dirham", "CAD" to "Canadian dollar", "AUD" to "Australian dollar", "SGD" to "Singapore dollar", "JPY" to "Japanese yen")
 private val signs = listOf("₹", "$", "€", "£", "AED ", "CA$", "A$", "S$", "¥")
 fun symbol(code: String) = signs[currencies.keys.indexOf(code).coerceAtLeast(0)]
@@ -169,8 +169,8 @@ interface Accounting {
     @Query("DELETE FROM limits") fun clearLimits()
 }
 
-@Database(entities = [Entry::class, Limit::class, Preferences::class, Source::class, Routine::class], version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)])
+@Database(entities = [Entry::class, Limit::class, Preferences::class, Source::class, Routine::class], version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 abstract class Accounts : RoomDatabase() {
     abstract fun dao(): Accounting
 }

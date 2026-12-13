@@ -10,7 +10,8 @@ import java.util.UUID
 @Serializable enum class SourceType(val title: String, val methods: List<String>) {
     Bank("Bank account", listOf("UPI", "Bank")),
     Card("Credit card", listOf("Card")),
-    RuPay("RuPay credit", listOf("UPI", "Card"))
+    RuPay("Credit card", listOf("UPI", "Card")),
+    Debit("Debit card",listOf("Debit card"))
 }
 
 @Serializable
@@ -23,14 +24,18 @@ data class Source(
     val pinned: Boolean = false,
     val archived: Boolean = false,
     val closing: Int = 0,
-    val due: Int = 0
+    val due: Int = 0,
+    val product: String? = null,
+    val lastFour: String? = null
 ) {
-    fun choice(method: String = preferred) = Payment(id, method)
+    fun choice(method: String = if (type == SourceType.Bank) "UPI" else preferred) = Payment(id, method)
     fun validate() {
         require(id.length in 1..80 && name.isNotBlank() && name.length <= 32 && name == name.trim())
         require(preferred in type.methods)
+        require(product == null || productDetails() != null)
+        require(lastFour == null || (type != SourceType.Bank && lastFour.matches(Regex("[0-9]{4}"))))
         require((closing == 0 && due == 0) ||
-            (type != SourceType.Bank && closing in 1..31 && due in 1..31 && due != closing))
+            (type.isCredit && closing in 1..31 && due in 1..31 && due != closing))
     }
 }
 
@@ -70,32 +75,41 @@ fun Entry.choice() = Payment(sourceId, payment)
 fun Entry.withPayment(value: Payment) = copy(sourceId = value.sourceId, payment = value.method)
 fun Ledger.source(id: String?) = if (id == null) null else sources.find { it.id == id }
 fun Ledger.account(value: Payment) = source(value.sourceId)?.name ?: value.method
-fun Ledger.paidWith(value: Payment) = source(value.sourceId)?.let { it.name + " · " + value.method } ?: value.method
+fun Ledger.paidWith(value: Payment) = source(value.sourceId)?.let { it.displayName() + " · " + value.method } ?: value.method
 fun Ledger.paidWith(e: Entry) = paidWith(e.choice()) + (source(e.destination)?.let { " → " + it.name } ?: "")
+// Keep the exact payment route in Details and exports. The feed only needs a short identifier.
+fun Ledger.receiptLabel(e: Entry): String {
+    val source=source(e.sourceId) ?: return paidWith(e)
+    if(e.kind==Kind.Transfer || source.type==SourceType.RuPay) return paidWith(e)
+    return if(source.type==SourceType.Bank && e.payment=="UPI") source.name+" · UPI" else source.displayName()
+}
+
 fun Ledger.usable(value: Payment) = if (value.sourceId == null) value.method in payments else
     source(value.sourceId)?.let { !it.archived && value.method in it.type.methods } == true
 
 fun Ledger.quickChoices(): List<Payment> {
     val active = sources.filterNot { it.archived }
-    val recent = entries.asSequence().filter { it.kind == Kind.Expense }.map { it.choice() }
+    val recent = entries.asSequence().filter { it.kind == Kind.Expense }.map { normalize(it.choice()) }
         .filter { usable(it) }.distinct().take(8).toList()
     val saved = active.map { it.choice() }
     val fallback = if (prefs.currency == "INR") "UPI" else "Card"
     return (active.filter { it.pinned }.map { it.choice() } + recent.take(1) +
-        recent.filter { it.sourceId != null } + saved + recent + listOf(Payment(null, fallback), Payment(null, "Cash")) +
-        active.flatMap { s -> s.type.methods.map(s::choice) }).distinct()
+        recent.filter { it.sourceId != null } + saved + recent + listOf(Payment(null, fallback), Payment(null, "Cash"))).distinct()
 }
+
+fun Ledger.normalize(payment: Payment): Payment =
+    if (source(payment.sourceId)?.type == SourceType.Bank) payment.copy(method="UPI") else payment
 
 data class Suggestion(val category: String?, val payment: Payment?, val reason: String)
 fun Ledger.suggest(merchant: String): Suggestion {
     val name = merchant.trim()
     if (name.isEmpty()) return Suggestion(null, null, "")
     routines.find { it.rule && it.merchant.equals(name, true) }?.let {
-        return Suggestion(it.category, Payment(it.sourceId,it.method).takeIf(::usable), "Your rule")
+        return Suggestion(it.category, normalize(Payment(it.sourceId,it.method)).takeIf(::usable), "Your rule")
     }
     if (!prefs.learn) return Suggestion(null, null, "")
     val history = entries.asSequence().filter { it.kind == Kind.Expense && it.merchant.equals(name, true) }.take(5).toList()
-    val winner = history.groupingBy { it.choice() }.eachCount().maxByOrNull { it.value }
+    val winner = history.groupingBy { normalize(it.choice()) }.eachCount().maxByOrNull { it.value }
     val confident = winner?.takeIf { history.size == 5 && it.value >= 4 && usable(it.key) }
     return Suggestion(history.firstOrNull()?.category, confident?.key,
         if (confident == null) "" else "${confident.value} of last 5 visits")

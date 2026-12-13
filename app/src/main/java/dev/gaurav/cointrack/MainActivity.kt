@@ -8,10 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import android.content.Intent
 import android.os.Bundle
@@ -30,7 +26,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.core.view.WindowCompat
@@ -140,7 +135,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
             Label("On this device",15,colors.faint)
         }
     } else if (m.draft != null) {
-        Capture(m, m.draft!!, spent)
+        Capture(m, m.draft!!)
     } else {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
@@ -157,7 +152,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
             }
             if (m.error.isNotBlank()) Label(m.error, 15, colors.alert, modifier = Modifier.padding(16.dp))
             if (m.message.isNotBlank()) Feedback(m)
-            if (m.screen in listOf(Screen.Today, Screen.Review, Screen.Budgets)) Dock(m)
+            if (m.screen in listOf(Screen.Today, Screen.Review, Screen.Wallet, Screen.Budgets)) Dock(m)
         }
     }
     Panels(m)
@@ -165,7 +160,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 }
 
 @Composable private fun Feedback(m: JournalModel) {
-    val bg = if (colors.night) Color(0xffe2f1dd) else colors.accent
+    val bg = colors.accent
     Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 14.dp).fillMaxWidth().heightIn(min = 60.dp)
         .background(bg, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp)
         .semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically,
@@ -178,56 +173,64 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 }
 
 @Composable private fun Dock(m: JournalModel) {
-    HorizontalDivider(color = colors.rule)
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    HorizontalDivider(color=colors.rule)
+    Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
         listOf(Screen.Today to R.drawable.ic_house, Screen.Review to R.drawable.ic_chart_no_axes_column,
-            Screen.Budgets to R.drawable.ic_wallet_minimal).forEach { (screen, icon) ->
-            val on = screen == m.screen
-            val tint by animateColorAsState(if (on) colors.accent else colors.faint, tween(if (m.prefs.reduced) 0 else 150), label = "Tab")
-            Column(Modifier.weight(1f).heightIn(min = 52.dp).semantics { selected = on; role = Role.Tab }.clickable {
-                if (on && screen == Screen.Review) { m.filter = ""; m.search = ""; m.searching = false }
-                m.go(screen)
-            }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
-                Glyph(icon, 22, tint)
-                Label(screen.name, 13, tint, if (on) 700 else 500)
+            Screen.Wallet to R.drawable.ic_wallet_minimal, Screen.Budgets to R.drawable.ic_piggy_bank).forEach { (screen,icon) ->
+            if(screen == Screen.Wallet) Box(Modifier.size(54.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(colors.accent).clickable(role=Role.Button) { m.start() },contentAlignment=Alignment.Center) {
+                Glyph(R.drawable.ic_plus,28,colors.on,"Add expense")
+            }
+            val on=screen==m.screen
+            val tint by animateColorAsState(if(on) colors.accent else colors.faint,
+                tween(if(m.prefs.reduced) 0 else 150),label="Tab")
+            Column(Modifier.weight(1f).heightIn(min=52.dp).semantics { selected=on;role=Role.Tab }.clickable {
+                if (on && screen==Screen.Review) { m.filter="";m.search="";m.searching=false }
+                if(screen==Screen.Wallet) m.openWallet() else m.go(screen)
+            }, horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterVertically)) {
+                Glyph(icon,22,tint)
+                val compact=LocalDensity.current.fontScale>1.2f
+                Label(screen.name,if(compact) 11 else 13,tint,if(on) 700 else 500,center=true)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(colors.accent).clickable(role = Role.Button) { m.start() },
-            contentAlignment = Alignment.Center) { Glyph(R.drawable.ic_plus, 29, colors.on, "Add expense") }
     }
 }
 
-@Composable fun Landscape(m: JournalModel, total: Long, height: Dp, editing: Boolean = false) {
-    val compact = height < 180.dp
-    val short = height < 230.dp
-    val big = LocalDensity.current.fontScale > 1.25f
-    Box(Modifier.fillMaxWidth().height(height)) {
-        Image(painterResource(colors.art), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = if (short) 4.dp else 12.dp)) {
-            if (!compact) Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Heading("Cointrack", if (big) 23 else 31, Modifier.weight(1f))
-                if (!editing) RoundIcon(R.drawable.ic_sliders_horizontal, "Settings", Modifier.background(
-                    colors.paper.copy(alpha = .78f), RoundedCornerShape(30.dp)).border(1.dp, colors.faint.copy(alpha = .4f), RoundedCornerShape(30.dp))) { m.go(Screen.Settings) }
-            }
-            Spacer(Modifier.height(if (short || big) 3.dp else 22.dp))
-            var visible by remember { mutableLongStateOf(if (editing) total else m.priorTotal ?: total) }
-            LaunchedEffect(total) { visible = total }
-            val value = m.label(visible)
-            Column(Modifier.clickable(onClickLabel = if (m.hidden) "Show amounts" else "Hide amounts") { m.hidden = !m.hidden }) {
-                Label("Spent today", if (big) 14 else 16, if (colors.night) Color(0xffd2eadc) else colors.text)
-                AnimatedContent(value, transitionSpec = {
-                    val time = if (m.prefs.reduced) 0 else 200
-                    (slideInVertically(tween(time)) { it / 4 } + fadeIn(tween(time))) togetherWith fadeOut(tween(time))
-                }, label = "Spending") { formatted ->
-                    val size = when {
-                        formatted.length > 11 -> 27
-                        formatted.length > 7 -> 36
-                        short -> 35
-                        else -> 53
+@Composable private fun Overview(m: JournalModel, total: Long, monthly: Long) {
+    Column(Modifier.padding(horizontal=20.dp,vertical=10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            val scale=LocalDensity.current.fontScale
+            val compact=scale>1.2f || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 365
+            Heading("Cointrack",if(compact) 23 else 28,Modifier.weight(1f))
+            if(compact) RoundIcon(R.drawable.ic_circle_plus,"Add account") { m.editAccount() }
+            else AddSourceButton("Add account") { m.editAccount() }
+            RoundIcon(R.drawable.ic_sliders_horizontal,"Settings") { m.go(Screen.Settings) }
+        }
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
+            Horizon(colors.night,Modifier.matchParentSize())
+            Column(Modifier.padding(start=20.dp,end=12.dp,top=12.dp,bottom=10.dp)) {
+                var visible by remember { mutableLongStateOf(m.priorTotal ?: total) }
+                LaunchedEffect(total) { visible=total }
+                Column(Modifier.clickable(role=Role.Button,onClickLabel=if(m.hidden) "Show amounts" else "Hide amounts") {
+                    m.hidden=!m.hidden
+                }) {
+                    Row(Modifier.heightIn(min=36.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                        Label("Spent today",15,weight=600)
+                        Glyph(R.drawable.ic_eye_off,16)
                     }
-                    Label(formatted, if (big) (size / LocalDensity.current.fontScale).toInt() else size, weight = 600, lines = 1)
+                    AnimatedContent(m.label(visible),transitionSpec={
+                        val time=if(m.prefs.reduced) 0 else 200
+                        (slideInVertically(tween(time)) { it / 4 } + fadeIn(tween(time))) togetherWith fadeOut(tween(time))
+                    },label="Spending") { formatted ->
+                        val size=when { formatted.length>12 -> 22; formatted.length>9 -> 28; formatted.length>7 -> 36;else -> 48 }
+                        Label(formatted,(size/LocalDensity.current.fontScale.coerceAtLeast(1f)).toInt(),weight=600,lines=1)
+                    }
+                }
+                Row(Modifier.heightIn(min=48.dp).clickable(role=Role.Button,onClickLabel="Review monthly spending") {
+                    m.month=YearMonth.from(m.today);m.filter="";m.search="";m.searching=false;m.section=0;m.go(Screen.Review)
+                },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Label(m.today.print("MMM")+"  ·  "+m.label(monthly),14,weight=600,modifier=Modifier.weight(1f,false))
+                    Glyph(R.drawable.ic_chevron_right,15)
                 }
             }
         }
@@ -241,15 +244,13 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
         m.entries.filter { it.kind == Kind.Expense && it.pinned }.ifEmpty { m.entries.filter { it.kind == Kind.Expense }.take(1) }
     }
     LazyColumn(Modifier.fillMaxSize(), state = scroll) {
-        item { Landscape(m, total, 263.dp) }
+        item { Overview(m,total,spent) }
         item {
-            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 21.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Heading(m.today.print("EEEE"), 28, Modifier.weight(1f))
-                Label(m.today.print("d MMMM"), 14, colors.faint)
+            Row(Modifier.fillMaxWidth().padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
+                Label(m.today.print("EEE, d MMM"),19,weight=700,modifier=Modifier.weight(1f))
+                TodayTools(m)
             }
         }
-        item { TodayTools(m) }
         if (rows.isEmpty()) item {
             Column(Modifier.padding(horizontal = 22.dp)) {
                 EmptyState(R.drawable.ic_sprout, "A fresh start", "Your first expense today will appear here.")
@@ -258,9 +259,9 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
         }
         items(rows, key = { it.id }) { e ->
             val recent = m.savedId == e.id
-            val arrival = remember(e.id) { Animatable(if (recent) 0f else 1f) }
+            val arrival = remember(e.id) { Animatable(if (recent && !m.prefs.reduced) 0f else 1f) }
             LaunchedEffect(recent) {
-                if (recent) arrival.animateTo(1f, tween(210)) else arrival.snapTo(1f)
+                if (recent && !m.prefs.reduced) arrival.animateTo(1f, tween(210)) else arrival.snapTo(1f)
             }
             Column(Modifier.padding(horizontal = 22.dp).graphicsLayer {
                 translationY = (arrival.value - 1f) * 14.dp.toPx()
@@ -280,16 +281,6 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
                 Glyph(R.drawable.ic_chevron_right, 17, colors.accent)
             }
         }
-        if (m.entries.isNotEmpty()) item {
-            Row(Modifier.fillMaxWidth().clickable {
-                m.month = month; m.filter = ""; m.search = ""; m.searching = false; m.section = 0; m.go(Screen.Review)
-            }.padding(horizontal = 22.dp, vertical = 17.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Glyph(R.drawable.ic_calendar_days, 19, colors.faint)
-                Label(m.today.print("MMMM") + " spending", 14, colors.faint, modifier = Modifier.weight(1f))
-                Label(m.label(spent), 17, weight = 600)
-                Glyph(R.drawable.ic_chevron_right, 17)
-            }
-        }
+        item { Spacer(Modifier.height(20.dp)) }
     }
 }

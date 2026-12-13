@@ -8,10 +8,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
 @Composable fun Panels(m: JournalModel) {
@@ -73,38 +69,13 @@ import androidx.compose.ui.unit.*
             Action("Keep existing purchase") { m.back(); m.draft = null }
             Action("Save another purchase",R.drawable.ic_plus,false,!m.busy) { m.commit(confirmed=true) }
         }
-        Panel.Details -> if (d != null) Sheet(m, "Add details") {
-            var merchant by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.merchant) }
+        Panel.Details -> if(d!=null) MerchantPicker(m,d)
+        Panel.Extras -> if(d!=null) Sheet(m,"Details") {
             var note by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.note) }
             var pin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.pinned) }
-            fun use(name: String) {
-                m.draft = d.copy(row = d.row.copy(note = note, pinned = pin))
-                m.merchant(name)
-                m.back()
-            }
-            if (d.row.kind == Kind.Expense && !d.editing && !d.shared && d.row.occurrence == null) {
-                val routines = m.book!!.routines.filter { it.frequency == Frequency.Once }
-                if (routines.isNotEmpty()) {
-                    Label("Routines",14,colors.faint)
-                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        routines.forEach { r -> Pill(r.title(),false) {
-                            m.draft = d.copy(row = d.row.copy(note=note,pinned=pin))
-                            m.useRoutine(r)
-                        } }
-                    }
-                }
-            }
-            Input("Merchant or source", merchant) { merchant = it }
-            val names = remember(m.entries,merchant) {
-                m.entries.asSequence().filter { it.kind == d.row.kind }.map { it.merchant }
-                    .filter { it.isNotBlank() && (merchant == d.row.merchant || it.contains(merchant,true)) && it != merchant }.distinctBy { it.lowercase() }.take(8).toList()
-            }
-            if (names.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                names.forEach { name -> Pill(name,false) { use(name) } }
-            }
-            Input("Note", note, 300) { note = it }
-            if (d.row.kind == Kind.Expense) Option(R.drawable.ic_pin,"Pin this purchase","Repeat it from Today", pin) { pin = !pin }
-            Action("Use details") { use(merchant) }
+            Input("Note",note,300) { note=it }
+            if(d.row.kind==Kind.Expense) Option(R.drawable.ic_pin,"Pin this purchase","Repeat it from Today",pin) { pin=!pin }
+            Action("Done") { m.draft=d.copy(row=d.row.copy(note=note,pinned=pin)); m.back() }
         }
         Panel.NewCategory -> Sheet(m, "New category") {
             val name = m.newName.trim()
@@ -133,26 +104,21 @@ import androidx.compose.ui.unit.*
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Top(row.kind.name) { m.back() }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Badge(row.category)
-            Label(row.category,20,weight = 600)
+            MerchantIcon(row.merchant,row.category)
+            Column {
+                Label(row.label(),20,weight=700)
+                if(row.merchant.isNotBlank() && row.kind!=Kind.Refund) Label(row.category,14,colors.faint)
+            }
         }
         Label((when (row.kind) { Kind.Expense -> "−"; Kind.Transfer -> "↔ "; else -> "+" }) + m.label(row.amount), 42, weight = 600)
         Label(java.time.LocalDate.parse(row.day).print("EEEE, d MMMM yyyy") + " · " + m.book!!.paidWith(row), 15,colors.faint)
+        if (row.note.isNotBlank()) Label(row.note,16,colors.faint)
         CardGroup {
-            if (row.merchant.isNotBlank() || row.note.isNotBlank()) {
-                Label(row.merchant.ifEmpty { "Note" }, weight = 600, modifier = Modifier.padding(top = 6.dp))
-                if (row.note.isNotBlank()) Label(row.note, 15, colors.faint)
-            }
             Option(R.drawable.ic_pencil, "Edit entry") { m.start(row, edit = true) }
-            if (row.kind == Kind.Expense) Option(R.drawable.ic_pin,"Pin for next time", checked = row.pinned) { m.update(row.copy(pinned = !row.pinned)) }
-        }
-        if (row.kind == Kind.Expense) {
-            val answers = listOf("Worth it","Unsure","Skip next time")
-            Heading("Was it worth it?",27)
-            Segments(answers, answers.indexOf(row.reflection)) {
-                m.update(row.copy(reflection = if (answers[it] == row.reflection) "" else answers[it]))
+            if (row.kind == Kind.Expense) {
+                Option(R.drawable.ic_repeat2, "Repeat expense") { m.start(row) }
+                Option(R.drawable.ic_pin,"Pin for next time",checked=row.pinned) { m.update(row.copy(pinned=!row.pinned)) }
             }
-            Action("Repeat expense",R.drawable.ic_repeat2,false) { m.start(row) }
         }
         CardGroup {
             if (row.kind == Kind.Expense) {
@@ -161,6 +127,15 @@ import androidx.compose.ui.unit.*
                 else Label("Fully refunded", 16, colors.accent)
                 if (remaining > 0) Option(R.drawable.ic_calendar_days,"Waiting for a refund","Track in Routines",row.waiting) {
                     m.update(row.copy(waiting=!row.waiting))
+                }
+                var reflect by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf(false) }
+                Option(R.drawable.ic_feather,"Was it worth it?",row.reflection) { reflect=!reflect }
+                if(reflect) {
+                    val answers=listOf("Worth it","Unsure","Skip next time")
+                    Segments(answers,answers.indexOf(row.reflection)) {
+                        m.update(row.copy(reflection=if(answers[it]==row.reflection) "" else answers[it]))
+                        reflect=false
+                    }
                 }
                 Option(R.drawable.ic_zap,"Make a routine","Add a shortcut, rule or subscription") {
                     m.routineSeed = Routine(merchant=row.merchant,category=row.category,sourceId=row.sourceId,
