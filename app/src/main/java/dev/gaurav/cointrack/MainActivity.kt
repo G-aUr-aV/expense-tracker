@@ -21,7 +21,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -76,7 +81,15 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
     LaunchedEffect(Unit) {
         while (true) { m.today = LocalDate.now(); delay(30000) }
     }
-    LaunchedEffect(m.feedbackId) { if (m.message.isNotEmpty()) { delay(6500); m.dismiss() } }
+    val accessibility = LocalAccessibilityManager.current
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(m.feedbackId) {
+        if (m.message.isNotEmpty()) {
+            if (m.canUndo() && m.prefs.vibration) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            delay(accessibility?.calculateRecommendedTimeoutMillis(6500, true, true, m.canUndo()) ?: 6500)
+            m.dismiss()
+        }
+    }
     BackHandler(m.draft != null || m.screen != Screen.Today || m.panel != null) { m.back() }
     if (m.book == null) {
         Box(Modifier.fillMaxSize().padding(22.dp), contentAlignment = Alignment.Center) {
@@ -89,6 +102,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
     val rows = remember(m.entries, today) { m.entries.filter { it.day == today.toString() } }
     val spent = rows.sumOf { it.spent() }
     val reviewScroll = rememberLazyListState()
+    val drillScroll = key(m.filter) { rememberLazyListState() }
     val todayScroll = rememberLazyListState()
     LaunchedEffect(m.feedbackId) { if (m.screen == Screen.Today && m.message.isNotEmpty()) todayScroll.scrollToItem(0) }
     if (m.prefs.currency.isEmpty()) {
@@ -100,7 +114,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
             Box(Modifier.weight(1f)) {
                 when (m.screen) {
                     Screen.Today -> Today(m, rows, spent, todayScroll)
-                    Screen.Review -> Review(m, reviewScroll)
+                    Screen.Review -> Review(m, reviewScroll, drillScroll)
                     Screen.Budgets -> Budgets(m)
                     Screen.Expense -> Details(m)
                     else -> Settings(m)
@@ -151,18 +165,21 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 }
 
 @Composable fun Landscape(m: JournalModel, total: Long, height: Dp, editing: Boolean = false) {
-    val compact = height < 178.dp
+    val compact = height < 180.dp
+    val short = height < 230.dp
     val big = LocalDensity.current.fontScale > 1.25f
     Box(Modifier.fillMaxWidth().height(height)) {
         Image(painterResource(colors.art), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = if (compact) 4.dp else 12.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = if (short) 4.dp else 12.dp)) {
             if (!compact) Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Heading("Cointrack", if (big) 23 else 31, Modifier.weight(1f))
                 if (!editing) RoundIcon(R.drawable.ic_sliders_horizontal, "Settings", Modifier.background(
                     colors.paper.copy(alpha = .78f), RoundedCornerShape(30.dp)).border(1.dp, colors.faint.copy(alpha = .4f), RoundedCornerShape(30.dp))) { m.go(Screen.Settings) }
             }
-            Spacer(Modifier.height(if (compact || big) 3.dp else 22.dp))
-            val value = m.label(total)
+            Spacer(Modifier.height(if (short || big) 3.dp else 22.dp))
+            var visible by remember { mutableLongStateOf(if (editing) total else m.priorTotal ?: total) }
+            LaunchedEffect(total) { visible = total }
+            val value = m.label(visible)
             Column(Modifier.clickable(onClickLabel = if (m.hidden) "Show amounts" else "Hide amounts") { m.hidden = !m.hidden }) {
                 Label("Spent today", if (big) 14 else 16, if (colors.night) Color(0xffd2eadc) else colors.text)
                 AnimatedContent(value, transitionSpec = {
@@ -172,7 +189,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
                     val size = when {
                         formatted.length > 11 -> 27
                         formatted.length > 7 -> 36
-                        compact -> 35
+                        short -> 35
                         else -> 53
                     }
                     Label(formatted, if (big) (size / LocalDensity.current.fontScale).toInt() else size, weight = 600, lines = 1)
@@ -204,7 +221,15 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
             }
         }
         items(rows, key = { it.id }) { e ->
-            Column(Modifier.padding(horizontal = 22.dp)) {
+            val recent = m.savedId == e.id
+            val arrival = remember(e.id) { Animatable(if (recent) 0f else 1f) }
+            LaunchedEffect(recent) {
+                if (recent) arrival.animateTo(1f, tween(210)) else arrival.snapTo(1f)
+            }
+            Column(Modifier.padding(horizontal = 22.dp).graphicsLayer {
+                translationY = (arrival.value - 1f) * 14.dp.toPx()
+                alpha = .5f + .5f * arrival.value
+            }) {
                 Purchase(m, e)
                 if (e != rows.last()) HorizontalDivider(color = colors.rule)
             }

@@ -16,6 +16,10 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
 
 private val sans = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_medium, FontWeight.Medium),
     Font(R.font.dm_semibold, FontWeight.SemiBold), Font(R.font.dm_bold, FontWeight.Bold))
@@ -112,7 +116,7 @@ val colors: Palette @Composable get() = LocalPalette.current
             val active = i == selected
             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
                 .background(if (active) colors.accent else Color.Transparent)
-                .clickable { select(i) }.padding(4.dp), contentAlignment = Alignment.Center) {
+                .semantics { this.selected = active; role = Role.Tab }.clickable { select(i) }.padding(4.dp), contentAlignment = Alignment.Center) {
                 Label(value, 14, if (active) colors.on else colors.faint, 600, center = true)
             }
         }

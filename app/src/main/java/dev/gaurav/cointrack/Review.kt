@@ -42,14 +42,13 @@ private fun YearMonth.title() = format(DateTimeFormatter.ofPattern("MMMM yyyy",L
     }
 }
 
-@Composable fun Review(m: JournalModel, scroll: LazyListState) {
+@Composable fun Review(m: JournalModel, scroll: LazyListState, inner: LazyListState) {
     val scope = rememberCoroutineScope()
     val month = m.month
     val rows = remember(m.book,month,m.search) { m.book!!.period(month,m.search) }
     val groups = remember(rows, m.section) { rows.breakdown(m.section) }
     val drill = m.filter.isNotEmpty()
     val result = if (drill) groups.firstOrNull { it.label == m.filter }?.records.orEmpty() else rows
-    val inner = rememberLazyListState()
     fun reset() { scope.launch { scroll.scrollToItem(0) } }
     val spending = result.sumOf { it.spent() }
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 14.dp)) {
@@ -211,7 +210,7 @@ private fun YearMonth.title() = format(DateTimeFormatter.ofPattern("MMMM yyyy",L
             Action("Save limit",enabled = value != null && !m.busy) { value?.let { save(it) } }
             if (before != null) Action("End limit from " + start.title(), R.drawable.ic_x, false, !m.busy) { save(0L) }
             Action("View purchases",R.drawable.ic_receipt_text,false) {
-                m.search = ""; m.searching = false; m.section = 1; m.filter = name; m.go(Screen.Review)
+                m.search = ""; m.searching = false; m.section = 1; m.filter = name; m.fromBudget = true; m.go(Screen.Review)
             }
         }
     }

@@ -82,4 +82,45 @@ class JourneyTest {
         ui.onNodeWithText("Save ₹240").assertIsDisplayed().performClick()
         await("₹240")
     }
+
+    @Test fun reviewRefundAndBudget() {
+        begin()
+        val day = LocalDate.of(2026,12,13)
+        val row = Entry(day = day.toString(), amount = 24000, category = "Dining out", payment = "UPI", merchant = "Lunch")
+        ui.runOnIdle {
+            model.today = day
+            model.month = java.time.YearMonth.from(day)
+            model.change {
+                save(row)
+                save(Limit("Dining out", "2026-12", 20000))
+            }
+        }
+        await("Lunch")
+        tap("Budgets")
+        await("₹40 over")
+        capture("over")
+        tap("Review")
+        tap("Categories")
+        tap("Dining out")
+        tap("Lunch")
+        ui.onNodeWithText("Record a refund").performScrollTo().performClick()
+        tap("6"); tap("0"); tap("Save ₹60")
+        await("₹180")
+        tap("Budgets")
+        await("₹20 left")
+        capture("adjusted")
+    }
+
+    @Test fun shortcutAndCorrection() {
+        begin()
+        ui.runOnIdle { model.launchAdd() }
+        tap("2"); tap("9"); icon("Backspace"); tap("4"); tap("0")
+        tap("UPI"); tap("Cash")
+        tap("Save ₹240")
+        await("₹240 saved · Cash")
+        ui.runOnIdle {
+            Assert.assertEquals(24000L, model.entries.single().amount)
+            Assert.assertEquals("Cash",model.entries.single().payment)
+        }
+    }
 }

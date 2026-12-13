@@ -1,21 +1,41 @@
-# Cointrack for Android
+# Cointrack · Grove
 
-A local expense tracker for recording purchases while the amount is still fresh in your mind.
+An offline Android expense tracker. Open the keypad, type an amount and save. Cointrack keeps the last expense category and payment method visible so both are easy to change.
 
-[Compare the three directions in Figma](https://www.figma.com/design/xh4NjfCkaPDxqZunPN3gI1?node-id=2-2) · [Read the design brief](docs/design.md) · [Review the original APK](docs/baseline.md)
+[Full design in Figma](https://www.figma.com/design/xh4NjfCkaPDxqZunPN3gI1?node-id=5-2) · [Grove reference](docs/grove.md) · [Original APK findings](docs/baseline.md) · [Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
 
-This repository starts with the design work and evidence recovered from Cointrack 0.4.1. The original Android source and signing key were unavailable. There is no new installable build yet.
+## First purchase
 
-## Try the designs
+Choose a currency or restore a Grove backup. Currency is fixed for the ledger. With INR, Dining out and UPI, tap **+ → 2 → 4 → 0 → Save ₹240**. Tap Undo to reverse the save, or close and reopen the app to check that the entry persists.
 
-Open [the offline comparison](docs/preview/index.html) in a browser from a local checkout. Choose **Start** to replay a purchase or **Entry** to compare the same ₹240 draft. Press **Save ₹240**, then **Undo**. Use **All** to see the nine states together.
+- Turn on **Settings → Open on keypad** or long-press the launcher icon and choose **Add expense** to bypass Today.
+- Tap the heading on the keypad to switch between expenses and income. Hold Backspace to clear the amount. Add optional details to pin a frequent purchase.
+- Tap a purchase to edit, repeat, reflect on it, or record a partial refund. Refunds reduce spending on their own date. To remove the original purchase, first remove its linked refunds.
+- Tap the daily total to hide or show amounts. This is a privacy aid for the display. It does not lock the app.
+- In **Review**, switch between entries, categories and merchants. Search by words or amount. Tap a group to see its records. Tap the month label to return to the current month.
+- In **Budgets**, set a category limit from this month or a later month. New limits preserve earlier months.
+- Choose **System**, **Daylight** or **Night** and adjust motion and keypad feedback in Settings.
 
-The preview simulates one transaction with sample data. Payment and category changes work within the draft. Navigation, income, dates and notes are visual references. Reload to reset the demonstration. The preview makes no network requests and stores no purchases.
+## Build and check
 
-## First journey
+Use JDK 21 with Android SDK 36 and Build Tools 36.0.0. The app supports Android 8.0 and newer. The Gradle wrapper is included.
 
-Record a ₹240 lunch, see spending rise from ₹380 to ₹620, and be able to undo the change without hunting for the transaction. A repeat purchase should be even faster. Both paths must work offline.
+```sh
+./gradlew assembleDebug testDebugUnitTest lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n dev.gaurav.cointrack/.MainActivity
+```
 
-The proposed native stack is Kotlin, Jetpack Compose and Room. It fits the original Android app and [Daily Reminders](https://github.com/G-aUr-aV/daily-reminders), including the need for home-screen entry points, accessible controls, state restoration and reliable local storage.
+The app uses Kotlin, Jetpack Compose, Room and integer amounts in the currency’s minor unit. The local unit tests cover amounts, refunds, budget history, reporting, encrypted backups and Excel files. Native graphics tests run under Robolectric on x86-64 Linux. The build skips that class on ARM Linux because the native library is unavailable there. The CI workflow also runs a first-purchase and cold-start check on a disposable Android 15 emulator.
 
-Keep the installed original and an encrypted export until a restore has been tested on a separate installation. The source APK, financial records and signing credentials are excluded from this repository.
+## Data and compatibility
+
+This is a new implementation of the Android app using the original app’s observed flows and fonts. The application ID is `dev.gaurav.cointrack`. It installs separately from `app.cointrack.android`. The original signing key and source were unavailable. **Keep the original app and its backups.** Grove cannot read original `.ctbackup` files. Uninstalling a build removes its private data.
+
+Settings → Backup & export can write a password-protected `.grove` backup, preview a restore, or save one month as an unencrypted Excel workbook. Use a file location you trust. Restoring replaces the local ledger, preferences and category limits. There is no password reset. The database is stored in Android app-private storage. Only exported Grove backups have separate password encryption. There is no bank sign-in, background upload or internet permission. The Drive scheduling states in Figma are design explorations.
+
+The backup format uses a versioned header and random per-file salt and nonce. It derives a 256-bit key with PBKDF2-HMAC-SHA256 at 600,000 iterations and authenticates the payload with AES-GCM. See [Android cryptography guidance](https://developer.android.com/privacy-and-security/cryptography) and [OWASP’s PBKDF2 guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2).
+
+## Design references
+
+Open [the 40-screen atlas](docs/grove/index.html) from a local checkout. The [original three-way comparison](docs/preview/index.html) is interactive with fictional data. [Design notes](docs/design.md) explain the research and assumptions. DM Sans, DM Serif Text and Lucide licenses are bundled in [app assets](app/src/main/assets/licenses). The two landscapes were generated for this project.

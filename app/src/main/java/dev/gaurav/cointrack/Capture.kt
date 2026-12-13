@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import android.app.DatePickerDialog
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.*
 import androidx.compose.ui.graphics.graphicsLayer
@@ -104,7 +106,7 @@ import java.time.ZoneId
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val canSwitch = !refund && !draft.editing
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = canSwitch) {
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(enabled = canSwitch, role = Role.Button, onClickLabel = if (row.kind == Kind.Expense) "Switch to income" else "Switch to expense") {
                         set(if (row.kind == Kind.Expense) row.copy(kind = Kind.Income, category = incomes.first(), pinned = false)
                         else row.copy(kind = Kind.Expense, category = expenses.first()))
                     }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -181,7 +183,15 @@ import java.time.ZoneId
                 line.forEachIndexed { j, c ->
                     if (j > 0) VerticalDivider(color = colors.rule)
                     val del = c == 'D'
-                    Box(Modifier.weight(1f).fillMaxHeight().combinedClickable(
+                    val press = remember { MutableInteractionSource() }
+                    val pressed by press.collectIsPressedAsState()
+                    val scaleFactor by animateFloatAsState(
+                        if (pressed && !m.prefs.reduced) .90f else 1f, tween(if (pressed) 60 else 140), label = "Key press")
+                    Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer {
+                        scaleX = scaleFactor
+                        scaleY = scaleFactor
+                    }.combinedClickable(
+                        interactionSource = press, indication = LocalIndication.current,
                         role = Role.Button, onLongClickLabel = if (del) "Clear amount" else null,
                         onLongClick = if (del) ({ m.input("CLEAR") }) else null,
                         enabled = c != '.' || scale(m.code) > 0,

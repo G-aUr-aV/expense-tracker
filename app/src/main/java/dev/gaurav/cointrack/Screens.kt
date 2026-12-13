@@ -68,11 +68,11 @@ import androidx.compose.ui.layout.ContentScale
                 Heading("Preview",26)
                 CardGroup {
                     Label("Spent today", 15, colors.faint)
-                    Label(m.label(62000L),40, weight = 600)
+                    Label(m.label(parseAmount("620",m.code)!!),40, weight = 600)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Badge("Dining out")
                         Label("Dining out", modifier = Modifier.weight(1f))
-                        Label(m.label(-24000L),17)
+                        Label(m.label(-parseAmount("240",m.code)!!),17)
                     }
                 }
             }

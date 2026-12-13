@@ -3,6 +3,7 @@ name: Android checks
 on:
   push:
     branches: [main]
+    paths-ignore: ["docs/**", "README.md"]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +12,7 @@ permissions:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:

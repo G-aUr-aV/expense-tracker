@@ -32,10 +32,13 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     var screen by mutableStateOf(Screen.Today)
     var panel by mutableStateOf<Panel?>(null)
     var selected by mutableStateOf("")
+    var fromBudget by mutableStateOf(false)
     var hidden by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var message by mutableStateOf("")
+    var savedId by mutableStateOf<String?>(null)
+    var priorTotal by mutableStateOf<Long?>(null)
     var feedbackId by mutableIntStateOf(0)
     var filter by mutableStateOf("")
     var search by mutableStateOf("")
@@ -101,12 +104,18 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     fun settings(next: Preferences, after: () -> Unit = {}) = change(after) { save(next) }
 
     fun tell(text: String, revert: (Accounting.() -> Unit)? = null) {
+        dismiss()
         undo = revert
         message = text
         feedbackId++
     }
 
-    fun dismiss() { message = ""; undo = null }
+    fun dismiss() {
+        message = ""
+        undo = null
+        savedId = null
+        priorTotal = null
+    }
     fun canUndo() = undo != null
     fun revert() {
         val action = undo ?: return
@@ -114,7 +123,12 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     }
 
     fun go(to: Screen) {
+        if (busy) return
         if (to == Screen.Expense) previous = screen
+        if (to != Screen.Expense && to != Screen.Review) {
+            if (fromBudget) filter = ""
+            fromBudget = false
+        }
         screen = to
         panel = null
         error = ""
@@ -127,12 +141,18 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
             draft != null -> draft = null
             screen == Screen.Expense -> go(previous)
             screen in listOf(Screen.Appearance, Screen.Categories, Screen.Data) -> go(Screen.Settings)
+            screen == Screen.Review && fromBudget -> go(Screen.Budgets)
             screen == Screen.Review && filter.isNotBlank() -> filter = ""
             screen == Screen.Review && searching -> { searching = false; search = "" }
             else -> go(Screen.Today)
         }
     }
-    fun view(row: Entry) { selected = row.id; go(Screen.Expense) }
+    fun view(row: Entry) {
+        if (busy) return
+        dismiss()
+        selected = row.id
+        go(Screen.Expense)
+    }
 
     fun start(source: Entry? = null, edit: Boolean = false, refund: Boolean = false) {
         if (busy || draft != null) return
@@ -151,6 +171,7 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
         }
     }
     fun input(key: String) {
+        if (busy) return
         val d = draft ?: return
         val raw = when (key) {
             "DEL" -> d.raw.dropLast(1)
@@ -175,11 +196,16 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
             error = "Check the amount, category and dates against linked refunds."
             return
         }
+        val prior = entries.filter { it.day == today.toString() }.sumOf { it.spent() }
         val confirmation = if (hidden) "Saved" else money(amount, code) + " saved · " + row.payment
         change({
             draft = null
             if (!d.editing && screen == Screen.Expense) go(previous)
             tell(confirmation) { if (old == null) remove(row) else save(old) }
+            if (screen == Screen.Today && row.day == today.toString() && !prefs.reduced) {
+                savedId = row.id
+                priorTotal = prior
+            }
         }) { save(row) }
     }
     fun update(row: Entry) = change({ dismiss() }) { save(row) }
