@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Cointrack</string>
+    <string name="shortcut">Add expense</string>
+    <style name="Grove" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#0A211B</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#236744</item>
+    </style>
+</resources>

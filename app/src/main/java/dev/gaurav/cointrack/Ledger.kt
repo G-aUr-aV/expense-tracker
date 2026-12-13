@@ -1,0 +1,149 @@
+package dev.gaurav.cointrack
+
+import androidx.room.*
+import kotlinx.serialization.Serializable
+import java.math.BigDecimal
+import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Locale
+import java.util.UUID
+
+val expenses = listOf("Dining out", "Transport", "Groceries", "Coffee", "Shopping", "Bills", "Health", "Leisure", "Other")
+val incomes = listOf("Salary", "Freelance", "Gift", "Interest", "Other income")
+val payments = listOf("UPI", "Card", "Cash", "Bank")
+val currencies = linkedMapOf("INR" to "Indian rupee", "USD" to "US dollar", "EUR" to "Euro", "GBP" to "British pound", "AED" to "UAE dirham", "CAD" to "Canadian dollar", "AUD" to "Australian dollar", "SGD" to "Singapore dollar", "JPY" to "Japanese yen")
+private val signs = listOf("₹", "$", "€", "£", "AED ", "CA$", "A$", "S$", "¥")
+fun symbol(code: String) = signs[currencies.keys.indexOf(code).coerceAtLeast(0)]
+fun scale(code: String) = if (code == "JPY") 0 else 2
+const val MAX_AMOUNT = 99999999999L
+fun parseAmount(value: String, code: String): Long? {
+    if (!value.matches(Regex("[0-9]{1,9}([.][0-9]{0,2})?"))) return null
+    if (value.substringAfter('.', "").length > scale(code)) return null
+    return value.toBigDecimalOrNull()?.movePointRight(scale(code))?.longValueExact()?.takeIf { it in 1..MAX_AMOUNT }
+}
+fun number(value: Long, code: String) = BigDecimal.valueOf(value, scale(code)).stripTrailingZeros().toPlainString()
+fun money(value: Long, code: String): String {
+    val n = BigDecimal.valueOf(kotlin.math.abs(value), scale(code))
+    val formatted = NumberFormat.getNumberInstance(Locale.US).apply {
+        minimumFractionDigits = if (n.stripTrailingZeros().scale() > 0) scale(code) else 0
+    }.format(n)
+    val local = if (code == "INR") {
+        val whole = formatted.substringBefore('.').replace(",", "")
+        val lead = whole.dropLast(3).reversed().chunked(2).joinToString(",").reversed()
+        (if (lead.isEmpty()) "" else lead + ",") + whole.takeLast(3) +
+            if (formatted.contains('.')) "." + formatted.substringAfter('.') else ""
+    } else formatted
+    return (if (value < 0) "−" else "") + symbol(code) + local
+}
+
+@Serializable enum class Kind { Expense, Income, Refund }
+
+@Serializable
+@Entity(tableName = "entries", indices = [Index("day"), Index("parent")])
+data class Entry(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val created: Long = System.currentTimeMillis(),
+    val day: String = LocalDate.now().toString(),
+    val amount: Long,
+    val category: String,
+    val payment: String,
+    val kind: Kind = Kind.Expense,
+    val merchant: String = "",
+    val note: String = "",
+    val parent: String? = null,
+    val pinned: Boolean = false,
+    val reflection: String = ""
+) {
+    fun spent() = when (kind) {
+        Kind.Income -> 0L
+        Kind.Expense -> amount
+        Kind.Refund -> -amount
+    }
+    fun label() = if (kind == Kind.Refund) "Refund · $category" else merchant.ifBlank { category }
+}
+
+@Serializable
+@Entity(tableName = "limits", primaryKeys = ["category", "month"])
+data class Limit(val category: String, val month: String, val amount: Long)
+
+@Serializable
+@Entity(tableName = "preferences")
+data class Preferences(
+    @PrimaryKey val id: Int = 1,
+    val currency: String = "",
+    val theme: String = "System",
+    val quick: Boolean = false,
+    val vibration: Boolean = true,
+    val reduced: Boolean = false,
+    val hide: Boolean = false,
+    val custom: String = ""
+) {
+    fun categories() = expenses + custom.split('|').filter { it.isNotBlank() }
+}
+
+@Serializable
+data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: List<Limit>) {
+    fun available(e: Entry) = e.amount - entries.filter { it.parent == e.id }.sumOf { it.amount }
+    fun limitsAt(month: String) = limits.filter { it.month <= month }.groupBy { it.category }
+        .mapValues { (_, revisions) -> revisions.maxBy { it.month }.amount }.filterValues { it > 0 }.toSortedMap()
+
+    fun checkEntry(e: Entry, all: Map<String, Entry>, children: Map<String?, List<Entry>>) {
+        require(e.amount in 1..MAX_AMOUNT && e.id.length in 1..80)
+        require(e.category in (if (e.kind == Kind.Income) incomes else prefs.categories()))
+        require(e.payment in payments && e.merchant.length <= 80 && e.note.length <= 300)
+        require(e.reflection in listOf("", "Worth it", "Unsure", "Skip next time"))
+        require(LocalDate.parse(e.day).year in 1900..9999)
+        if (e.kind == Kind.Refund) {
+            val original = requireNotNull(all[e.parent])
+            require(original.kind == Kind.Expense && original.category == e.category && original.day <= e.day)
+            require(children[e.parent].orEmpty().sumOf { it.amount } <= original.amount)
+        } else require(e.parent == null)
+        val refunds = children[e.id].orEmpty()
+        require(refunds.isEmpty() || (e.kind == Kind.Expense && refunds.all { it.category == e.category && it.day >= e.day } && refunds.sumOf { it.amount } <= e.amount))
+    }
+
+    fun validate() {
+        require(prefs.currency in currencies && prefs.id == 1 && prefs.theme in listOf("System", "Daylight", "Night"))
+        require(prefs.custom.length <= 4096 && prefs.categories().all { it.length <= 24 && it !in incomes })
+        require(prefs.categories().distinct().size == prefs.categories().size)
+        require(entries.size <= 100000 && limits.size <= 10000)
+        val all = entries.associateBy { it.id }
+        require(all.size == entries.size)
+        val children = entries.groupBy { it.parent }
+        entries.forEach { checkEntry(it, all, children) }
+        require(limits.distinctBy { it.month to it.category }.size == limits.size)
+        limits.forEach {
+            require(it.amount in 0..MAX_AMOUNT && it.category in prefs.categories() && YearMonth.parse(it.month).year in 1900..9999)
+        }
+    }
+}
+
+@Dao
+interface Accounting {
+    @Query("SELECT * FROM entries ORDER BY day DESC, created DESC") fun entries(): List<Entry>
+    @Query("SELECT * FROM limits") fun limits(): List<Limit>
+    @Query("SELECT * FROM preferences WHERE id=1") fun prefs(): Preferences?
+    @Upsert fun save(entry: Entry)
+    @Upsert fun save(limit: Limit)
+    @Upsert fun save(prefs: Preferences)
+    @Insert fun insert(entries: List<Entry>)
+    @Insert fun insertLimits(values: List<Limit>)
+    @Delete fun remove(entry: Entry)
+    @Query("DELETE FROM entries") fun clearEntries()
+    @Query("DELETE FROM limits") fun clearLimits()
+}
+
+@Database(entities = [Entry::class, Limit::class, Preferences::class], version = 1)
+abstract class Accounts : RoomDatabase() {
+    abstract fun dao(): Accounting
+}
+fun Accounting.snapshot() = Ledger(prefs() ?: Preferences(), entries(), limits())
+fun Accounting.replaceWith(data: Ledger) {
+    data.validate()
+    clearEntries()
+    clearLimits()
+    save(data.prefs)
+    insert(data.entries)
+    insertLimits(data.limits)
+}

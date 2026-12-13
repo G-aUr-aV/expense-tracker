@@ -1,0 +1,5 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="add" android:shortcutShortLabel="@string/shortcut" android:icon="@mipmap/ic_launcher">
+        <intent android:action="dev.gaurav.cointrack.ADD" android:targetPackage="dev.gaurav.cointrack" android:targetClass="dev.gaurav.cointrack.MainActivity" />
+    </shortcut>
+</shortcuts>

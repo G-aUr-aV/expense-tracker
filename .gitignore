@@ -19,3 +19,4 @@ signing.properties
 **/build/
 **/captures/
 **/.cxx/
+*.grove
