@@ -89,6 +89,34 @@ def smoke():
     nodes("Add a budget")
     capture("budgets")
 
+    # Create a bank without leaving a partially entered purchase.
+    tap("Add expense")
+    tap("6", "8", "4")
+    tap("Add")
+    tap("HDFC Bank")
+    tap("Add and use")
+    nodes("HDFC Bank")
+    tap("Merchant")
+    tap("Amazon Now")
+    nodes("Groceries")
+    tap("Calculator")
+    tap("÷", "2")
+    nodes("Use ₹342")
+    capture("calculator")
+    tap("Use ₹342")
+    tap("Save ₹342")
+    tap("Today")
+    nodes("−₹342")
+    shell("am", "force-stop", package)
+    start()
+    saved = nodes("−₹342")
+    for label in ("Amazon Now", "HDFC Bank · UPI", "−₹240"):
+        if label not in saved:
+            raise AssertionError((label, list(saved)))
+    tap("Amazon Now")
+    nodes("Edit entry")
+    capture("bank-purchase")
+
 
 if __name__ == "__main__":
     if os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1":

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.0 · Entry and Review · version code 5
+
+- Tap the amount to calculate a share or total. The result rounds once to the currency’s smallest unit.
+- Preview the category budget before saving an expense, refund or correction.
+- Filter Review by month or all months, account, amount and type. Sort matches by date or size and open the underlying transaction.
+- Protect modified Sheets and ambiguous Drive copies. Refresh a weekly backup slot on its new date even when the ledger is unchanged.
+- Keep Review current at a month boundary while preserving historical browsing. Roll back changes that exceed backup record limits.
+
+## 0.4.0 · Wallet and expense entry · version code 4
+
+- Gave Wallet its own destination. Open Add account from Today or Wallet, or add a payment source while entering an expense.
+- Grouped payment choices into UPI, Credit and Debit. Each saved bank appears once. Credit cards that also support UPI retain both routes. The database upgrade preserves historical methods and account IDs.
+- Added five banks, nine credit card choices, optional last four digits and 17 merchant shortcuts. Only the nickname goes into monthly reports from the account profile.
+- Updated the Daylight and Night themes, payment selection, merchant search, purchase details and spending reports.
+
 ## 0.3.0 · Google sync · version code 3
 
 - Added optional Google Drive backups encrypted on the phone and a separate switch for monthly Google Sheets and Excel reports. Local entry works without an account or connection. Android schedules retries after connectivity returns.

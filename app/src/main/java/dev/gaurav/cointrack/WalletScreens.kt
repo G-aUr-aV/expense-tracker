@@ -8,15 +8,11 @@ import android.graphics.drawable.Icon
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -25,22 +21,10 @@ import java.time.YearMonth
 @Composable fun TodayTools(m: JournalModel) {
     val book = m.book!!
     val due = remember(book,m.today) { book.dueSoon(m.today) }
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=8.dp),
-        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        ToolChip(R.drawable.ic_wallet_minimal,"Wallet") { m.openWallet() }
-        ToolChip(R.drawable.ic_repeat2,if (due > 0) "Routines · $due due" else "Routines") { m.openWallet(Screen.Plans) }
-        book.routines.filter { it.frequency == Frequency.Once }.forEach {
-            ToolChip(R.drawable.ic_zap,it.title()) { m.useRoutine(it) }
-        }
-    }
-}
-
-@Composable private fun ToolChip(icon: Int,text: String,action: () -> Unit) {
-    Row(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(17.dp)).background(colors.soft)
-        .clickable(onClick=action).padding(horizontal=12.dp,vertical=8.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        Glyph(icon,18,colors.accent)
-        Label(text,15,colors.accent,600)
+    Row(Modifier.heightIn(min=48.dp).clickable { m.openWallet(Screen.Plans) },
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Glyph(R.drawable.ic_repeat2,17,colors.accent)
+        Label(if(due>0) "Routines · $due due" else "Routines",14,colors.accent,600)
     }
 }
 
@@ -53,69 +37,62 @@ fun JournalModel.statement(s: Source) {
 
 @Composable fun WalletScreen(m: JournalModel) {
     val book = m.book!!
-    val active = book.sources.filterNot { it.archived }
-    val totals = remember(book,m.today) { book.period(YearMonth.from(m.today)).groupBy { it.sourceId }
-        .mapValues { (_,rows) -> rows.sumOf { it.spent() } } }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=21.dp),contentPadding=PaddingValues(vertical=16.dp),
-        verticalArrangement=Arrangement.spacedBy(14.dp)) {
-        item {
-            Top("Wallet") { m.back() }
-            Label(m.today.print("MMMM") + " · Logged spending",15,colors.faint)
+    val tab=m.walletSection
+    val active=remember(book,tab) { book.paymentSources().filter { it.type.section==tab } }
+    val month=YearMonth.from(m.today)
+    val totals=remember(book,month) {
+        book.period(month).groupBy { it.sourceId }.mapValues { (_,rows) -> rows.sumOf { it.spent() } }
+    }
+    val archived=book.sources.filter { it.archived && it.type.section==tab }
+    Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+            Heading("Wallet",29,Modifier.weight(1f))
+            AddSourceButton("Add account") { m.editAccount(section=tab) }
         }
-        if (active.isEmpty()) item {
-            EmptyState(R.drawable.ic_wallet_minimal,"Your first account","Name a bank or credit card once. Pick it in a tap next time.")
-        }
-        items(active.chunked(2)) { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                pair.forEach { s ->
-                    val bank = s.type == SourceType.Bank
-                    val tint = if (colors.night) {
-                        if (bank) Color(0xff205844) else Color(0xff303d5a)
-                    } else if (bank) Color(0xffd1e8c9) else Color(0xffdae4f7)
-                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(22.dp))
-                        .background(Brush.linearGradient(listOf(tint,colors.surface)))
-                        .clickable(onClickLabel="Add expense with "+s.name) { m.start(); m.choose(s.choice()) }
-                        .padding(start=14.dp,end=8.dp,top=4.dp,bottom=14.dp),
-                        verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                            Glyph(if (bank) R.drawable.ic_landmark else R.drawable.ic_credit_card,20)
-                            Label(s.preferred,13,weight=600,modifier=Modifier.weight(1f))
-                            RoundIcon(R.drawable.ic_pencil,"Edit account "+s.name) { m.editAccount(s) }
-                        }
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                            if (s.pinned) Glyph(R.drawable.ic_pin,15)
-                            Label(s.name,17,weight=700,lines=2)
-                        }
-                        Label(m.label(totals[s.id] ?: 0L),18,weight=600)
-                        Spacer(Modifier.weight(1f))
-                        Label("+  Add expense",13,colors.accent,600)
+        Segments(walletTabs,tab) { m.walletSection=it }
+        key(tab) {
+            LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(vertical=12.dp)) {
+                if(active.isEmpty()) item {
+                    val label=listOf("UPI bank","credit card","debit card")[tab]
+                    EmptyState(if(tab==0) R.drawable.ic_landmark else R.drawable.ic_credit_card,
+                        "No "+listOf("banks","credit cards","debit cards")[tab]+" yet",
+                        "Add a $label to see spending here and use it when recording purchases.")
+                } else item {
+                    Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Label(m.today.print("MMMM")+" spending",15,colors.faint,modifier=Modifier.weight(1f))
+                        Label(m.label(active.sumOf { totals[it.id] ?: 0L }),20,weight=700)
                     }
+                    HorizontalDivider(color=colors.rule)
                 }
-                if (pair.size == 1) {
-                    val shape = RoundedCornerShape(22.dp)
-                    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).border(1.dp,colors.rule,shape)
-                        .clickable { m.editAccount() }.padding(14.dp),
-                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp,Alignment.CenterVertically)) {
-                        Glyph(R.drawable.ic_circle_plus,28,colors.accent)
-                        Label("Add bank or card",15,colors.accent,600,center=true)
+                items(active,key={it.id}) { source ->
+                    Row(Modifier.fillMaxWidth().heightIn(min=78.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min=68.dp).clickable(onClickLabel="Add expense with "+source.displayName()) {
+                            m.start(); m.choose(source.choice())
+                        },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            SourceIcon(source.productDetails(),tab!=0,60)
+                            Column(Modifier.weight(1f).padding(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Label(source.name,16,weight=600)
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                                    if(source.pinned) Glyph(R.drawable.ic_pin,14,colors.accent)
+                                    source.lastFour?.let { Label("•• $it",14,colors.faint) }
+                                    Spacer(Modifier.weight(1f))
+                                    Label(m.label(totals[source.id] ?: 0L),14,colors.faint,600)
+                                }
+                            }
+                        }
+                        RoundIcon(R.drawable.ic_pencil,"Edit account "+source.name) { m.editAccount(source) }
                     }
+                    HorizontalDivider(color=colors.rule)
                 }
+                val statements=active.filter { it.closing>0 }
+                if(statements.isNotEmpty()) item { Heading("Card statements",23,Modifier.padding(vertical=16.dp)) }
+                items(statements) { s -> BillRow(m,s);Spacer(Modifier.height(8.dp)) }
+                if(archived.isNotEmpty()) item {
+                    Heading("Archived",22,Modifier.padding(top=16.dp))
+                    archived.forEach { s -> Option(R.drawable.ic_folder_open,s.displayName(),"View or bring back") { m.editAccount(s) } }
+                }
+                item { Option(R.drawable.ic_repeat2,"Routines & subscriptions") { m.openWallet(Screen.Plans) } }
             }
-        }
-        if (active.size % 2 == 0) item { Action("Add bank or card",R.drawable.ic_plus) { m.editAccount() } }
-        if (active.any { it.closing > 0 }) item { Heading("Card statements",25) }
-        items(active.filter { it.closing > 0 }) { s -> BillRow(m,s) }
-        item {
-            CardGroup {
-                ReminderOption(m)
-                HorizontalDivider(color=colors.rule)
-                Option(R.drawable.ic_repeat2,"Routines & subscriptions","Shortcuts, rules and pending refunds") { m.openWallet(Screen.Plans) }
-            }
-        }
-        val archived = book.sources.filter { it.archived }
-        if (archived.isNotEmpty()) item {
-            Heading("Archived",24)
-            archived.forEach { s -> Option(R.drawable.ic_folder_open,s.name,"View or bring back") { m.editAccount(s) } }
         }
     }
 }
@@ -125,7 +102,7 @@ fun JournalModel.statement(s: Source) {
     val paid = m.book!!.settled(s,cycle)
     val status = if (paid) "Payment logged" else if (cycle.due < m.today) "Check payment" else "Due"
     CardGroup {
-        Option(R.drawable.ic_credit_card,s.name,"$status · " + cycle.due.print("d MMM yyyy")) { m.statement(s) }
+        Option(R.drawable.ic_credit_card,s.displayName(),"$status · " + cycle.due.print("d MMM yyyy")) { m.statement(s) }
     }
 }
 
@@ -139,7 +116,7 @@ fun JournalModel.statement(s: Source) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal=21.dp),contentPadding=PaddingValues(vertical=16.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
         item {
-            Top(s.name) { m.back() }
+            Top(s.displayName()) { m.back() }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 RoundIcon(R.drawable.ic_chevron_left,"Earlier cycle") { m.statementMonth = m.statementMonth.minusMonths(1) }
                 Label(cycle.start.print("d MMM") + " – " + cycle.end.print("d MMM yyyy"),16,
@@ -160,7 +137,7 @@ fun JournalModel.statement(s: Source) {
             Option(R.drawable.ic_circle_check,"Payment logged",m.label(paid.amount) + " · " + paid.day) { m.view(paid) }
         } else if (cycle.end <= m.today) item {
             Action("Record full bill payment",R.drawable.ic_check) {
-                val from = book.sources.firstOrNull { it.type == SourceType.Bank && !it.archived }?.choice() ?: Payment(null,"Bank")
+                val from = book.sources.firstOrNull { it.type == SourceType.Bank && !it.archived }?.choice() ?: Payment(null,"UPI")
                 m.draft = Draft(Entry(day=m.today.toString(), amount=0,category="Card payment", payment=from.method,
                     sourceId=from.sourceId,kind=Kind.Transfer,statement=cycle.end.toString(),destination=s.id))
                 m.dismiss()
@@ -272,7 +249,7 @@ fun JournalModel.statement(s: Source) {
             if (pick == "category") book.prefs.categories().forEach { value ->
                 Option(R.drawable.ic_tags,value) { category=value; pick="" }
             } else {
-                val options = book.sources.filterNot { it.archived }.flatMap { s -> s.type.methods.map(s::choice) } +
+                val options = book.sources.filterNot { it.archived }.flatMap { s -> if (s.type==SourceType.RuPay) s.type.methods.map(s::choice) else listOf(s.choice()) } +
                     payments.map { Payment(null,it) }
                 options.forEach { p ->
                     Option(p.icon(),book.paidWith(p)) { sourceId=p.sourceId; method=p.method; pick="" }

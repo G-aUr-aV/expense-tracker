@@ -1,11 +1,11 @@
 package dev.gaurav.cointrack
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -15,167 +15,141 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 
 fun Payment.icon() = when (method) {
-    "Card" -> R.drawable.ic_credit_card
+    "Card","Debit card" -> R.drawable.ic_credit_card
     "UPI" -> R.drawable.ic_smartphone
     "Bank" -> R.drawable.ic_landmark
     else -> R.drawable.ic_banknote
 }
 
-@Composable fun QuickPick(m: JournalModel, d: Draft) {
+@Composable fun QuickPick(m: JournalModel, d: Draft, tight: Boolean) {
     val book = m.book!!
-    val selected = d.row.choice()
-    val choices = remember(book) { book.quickChoices() }
-    val others = choices.filter { it != selected && (it.sourceId == null || it.sourceId != d.row.destination) }
-    val other = d.alternateMethod?.let { Payment(d.alternateId,it) }
-        ?.takeIf { book.usable(it) && it != selected && (it.sourceId == null || it.sourceId != d.row.destination) }
-        ?: others.firstOrNull { it.sourceId == null || it.sourceId != selected.sourceId }
-        ?: others.firstOrNull()
-    val why = d.reason.ifBlank {
-        when {
-            d.shared -> "Check receipt"
-            d.row.kind == Kind.Transfer -> "Excluded from spend"
-            book.source(selected.sourceId)?.pinned == true -> "Pinned"
-            book.sources.isEmpty() -> "Add bank or card"
-            else -> "All methods"
-        }
-    }
-    Row(Modifier.fillMaxWidth().heightIn(min = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f) 32.dp else 48.dp)
-        .clickable(onClickLabel = "Choose payment method") {
-            if (book.sources.isEmpty()) { m.addingDestination = false; m.editAccount() }
-            else m.panel = Panel.Payment
-        }, verticalAlignment = Alignment.CenterVertically) {
-        Label(if (d.row.kind == Kind.Income) "Received via" else "Paid with",14,colors.faint,600,Modifier.weight(1f))
-        Label(why,13,colors.accent,600,lines=1)
-    }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        listOfNotNull(selected,other).forEach { value ->
-            val active = value == selected
-            val source = book.source(value.sourceId)
-            val shape = RoundedCornerShape(17.dp)
-            val fill by animateColorAsState(if (active) colors.soft else colors.surface,
-                tween(if (m.prefs.reduced) 0 else 175),label="Account")
-            Row(Modifier.weight(1f).fillMaxHeight().heightIn(min=58.dp).clip(shape).background(fill)
-                .border(if (active) 1.6.dp else 1.dp, if (active) colors.accent else colors.rule, shape)
-                .semantics { this.selected = active }
-                .clickable(role = Role.Button, onClickLabel = if (active) "All methods" else "Use this method") {
-                    if (active) m.panel = Panel.Payment else m.choose(value)
-                }.padding(horizontal = 10.dp,vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),verticalAlignment = Alignment.CenterVertically) {
-                if (source == null) Glyph(value.icon(),19,if (active) colors.accent else colors.faint)
-                Column(Modifier.weight(1f)) {
-                    Label(book.account(value),15,if (active) colors.accent else colors.text,700,lines=2)
-                    if (source != null) Label(value.method,12,colors.faint,600)
-                }
-                if (active) Glyph(R.drawable.ic_circle_check,16,colors.accent)
+    val choice = d.row.choice()
+    val source = book.source(choice.sourceId)
+    Row(Modifier.fillMaxWidth().heightIn(min=if(tight) 52.dp else 68.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min=if(tight) 48.dp else 56.dp).clip(RoundedCornerShape(14.dp))
+            .clickable(role=Role.Button,onClickLabel="Choose payment method") { m.panel=Panel.Payment },
+            horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+            AnimatedContent(choice,transitionSpec={
+                val ms = if(m.prefs.reduced) 0 else 160
+                (fadeIn(tween(ms))+slideInVertically(tween(ms)){it/4}) togetherWith fadeOut(tween(ms))
+            },label="Selected payment") { value ->
+                val s = book.source(value.sourceId)
+                if (s != null) SourceIcon(s.productDetails(),s.type!=SourceType.Bank,48)
+                else Box(Modifier.size(44.dp),contentAlignment=Alignment.Center) { Glyph(value.icon(),22,colors.accent) }
             }
+            Column(Modifier.weight(1f)) {
+                val verb = if (d.row.kind==Kind.Income) "Received via" else "Paid with"
+                val digits=source?.lastFour
+                val caption=when {
+                    digits!=null -> "${choice.method} · •• $digits"
+                    source==null || tight -> verb
+                    else -> "$verb · ${choice.method}"
+                }
+                if(!tight || source!=null) Label(caption,13,colors.faint,lines=1)
+                Label(source?.name ?: choice.method,16,weight=600,lines=2)
+            }
+            Glyph(R.drawable.ic_chevron_down,18,colors.faint)
         }
-        RoundIcon(R.drawable.ic_circle_ellipsis,"All payment methods",Modifier.background(colors.surface,RoundedCornerShape(16.dp))) {
-            m.panel = Panel.Payment
-        }
+        Spacer(Modifier.width(14.dp))
+        if(tight || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f)
+            RoundIcon(R.drawable.ic_plus,"Add bank or card",Modifier.background(colors.soft,CircleShape)) { m.editAccount() }
+        else AddSourceButton { m.editAccount() }
     }
-    Spacer(Modifier.height(12.dp))
+    if (!tight && d.reason.isNotBlank() && d.reason != "Your choice") {
+        Label(d.reason,13,colors.accent,600,Modifier.padding(start=4.dp,bottom=4.dp))
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun PaymentSheet(m: JournalModel, d: Draft) {
     val book = m.book!!
     val destination = m.panel == Panel.Destination
-    val sources = book.sources.filterNot { it.archived || it.id == (if (destination) d.row.sourceId else d.row.destination) }
-    Sheet(m,if (destination) "Transfer to" else "Paid with") {
-        if (sources.isNotEmpty()) {
-            CardGroup {
-                sources.forEach { s ->
-                    val methods = if (destination) listOf(s.preferred) else s.type.methods
-                    methods.forEach { method ->
-                        val value = s.choice(method)
-                        val active = if (destination) d.row.destination == s.id else value == d.row.choice()
-                        Option(if (active) R.drawable.ic_circle_check else value.icon(),s.name,
-                            if (destination) s.type.title else method + if (s.pinned) " · Pinned" else "") {
-                            if (destination) m.draft = d.copy(row = d.row.copy(destination=s.id, category=if(s.type == SourceType.Bank) "Transfer" else "Card payment"))
-                            else m.choose(value)
-                            m.back()
+    val selected = if (destination) d.row.destination else d.row.sourceId
+    val excluded = if (destination) d.row.sourceId else d.row.destination
+    val sources = remember(book,excluded) { book.paymentSources().filterNot { it.id == excluded } }
+    var tab by rememberSaveable(destination) { mutableIntStateOf(book.source(selected)?.type?.section ?:
+        sources.firstOrNull()?.type?.section ?: 0) }
+    var generic by rememberSaveable { mutableStateOf(false) }
+    fun pick(value: Payment) {
+        if (destination) {
+            val credit = book.source(value.sourceId)?.type?.isCredit == true
+            m.draft = d.copy(row=d.row.copy(destination=value.sourceId,category=if(credit) "Card payment" else "Transfer"))
+        } else m.choose(value)
+        m.back()
+    }
+    ModalBottomSheet(onDismissRequest={m.back()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+        containerColor=colors.surface,contentColor=colors.text,dragHandle=null,
+        shape=RoundedCornerShape(topStart=30.dp,topEnd=30.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=12.dp)) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top=10.dp,bottom=6.dp)
+                .size(40.dp,4.dp).background(colors.rule,CircleShape))
+            Row(Modifier.heightIn(min=72.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Heading(if(destination) "Transfer to" else if(d.row.kind==Kind.Income) "Received via" else "Paid with",25)
+                    val amount = parseAmount(d.raw,m.code)?.let(m::label)
+                    Label(listOfNotNull(d.row.merchant.ifBlank { d.row.category },amount).joinToString("  ·  "),14,colors.faint,lines=1)
+                }
+                AddSourceButton { m.editAccount(section=tab,destination=destination) }
+                RoundIcon(R.drawable.ic_x,"Close") { m.back() }
+            }
+            Spacer(Modifier.height(10.dp))
+            Segments(walletTabs,tab) { tab=it;generic=false }
+            Spacer(Modifier.height(8.dp))
+            key(tab,generic) {
+                val scroll=rememberScrollState()
+                Column(Modifier.fillMaxWidth().weight(1f,fill=false).heightIn(max=396.dp).verticalScroll(scroll)) choices@{
+                    if(generic) {
+                        payments.filterNot { it=="Cash" }.forEach { method ->
+                            val value=Payment(null,method)
+                            Option(value.icon(),if(method=="Card") "Credit card" else method,"Without a saved account") { pick(value) }
+                        }
+                        return@choices
+                    }
+                    val items = sources.filter { it.type.section == tab }
+                    if(items.isEmpty()) Option(R.drawable.ic_circle_plus,listOf("Add UPI bank","Add credit card","Add debit card")[tab]) {
+                        m.editAccount(section=tab,destination=destination)
+                    }
+                    items.forEach { s ->
+                        val active = selected == s.id
+                        val dual = !destination && s.type == SourceType.RuPay
+                        val method = if(active && dual) d.row.payment else s.choice().method
+                        Row(Modifier.fillMaxWidth().heightIn(min=66.dp).semantics { this.selected=active }
+                            .clickable(role=Role.Button) { pick(s.choice(method)) }.padding(vertical=7.dp),
+                            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Box {
+                                SourceIcon(s.productDetails(),s.type!=SourceType.Bank)
+                                if(active) Box(Modifier.align(Alignment.BottomEnd).offset(3.dp,4.dp)
+                                    .background(colors.accent,CircleShape).border(2.dp,colors.surface,CircleShape).padding(4.dp)) {
+                                    Glyph(R.drawable.ic_check,12,colors.on,"Selected")
+                                }
+                            }
+                            Label(s.name,16,weight=600,modifier=Modifier.weight(1f),lines=2)
+                            s.lastFour?.let { Label("•• $it",14,colors.faint) }
+                        }
+                        if(dual) Row(Modifier.padding(start=60.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            s.type.methods.forEach { route ->
+                                Pill(route,active && route==method) { pick(s.choice(route)) }
+                            }
                         }
                     }
                 }
-            }
-        }
-        Action("Add bank or card",R.drawable.ic_plus,false) { m.addingDestination = destination; m.accountId = null; m.panel = Panel.Account }
-        if (!destination) {
-            Label("Without an account",14,colors.faint)
-            CardGroup {
-                payments.forEach { method ->
-                    val value = Payment(null,method)
-                    Option(value.icon(),method) { m.choose(value); m.back() }
+                if(scroll.maxValue>0 && scroll.maxValue<Int.MAX_VALUE) Box(Modifier.fillMaxWidth().height(16.dp),contentAlignment=Alignment.Center) {
+                    if(scroll.canScrollForward) Glyph(R.drawable.ic_chevron_down,16,colors.faint,"Scroll for more")
                 }
             }
-        } else Option(R.drawable.ic_banknote,"Other destination") {
-            m.draft = d.copy(row = d.row.copy(destination=null,category="Transfer")); m.back()
-        }
-    }
-}
-
-@Composable fun AccountEditor(m: JournalModel) {
-    val book = m.book!!
-    val old = book.source(m.accountId)
-    var name by rememberSaveable { mutableStateOf(old?.name.orEmpty()) }
-    var type by rememberSaveable { mutableStateOf(old?.type ?: SourceType.Bank) }
-    var method by rememberSaveable { mutableStateOf(old?.preferred ?: type.methods.first()) }
-    var pin by rememberSaveable { mutableStateOf(old?.pinned == true) }
-    var close by rememberSaveable { mutableStateOf(old?.closing?.takeIf { it > 0 }?.toString().orEmpty()) }
-    var due by rememberSaveable { mutableStateOf(old?.due?.takeIf { it > 0 }?.toString().orEmpty()) }
-    val trimmed = name.trim()
-    val card = type != SourceType.Bank
-    val dateOk = !card || (close.isBlank() && due.isBlank()) ||
-        (close.toIntOrNull() in 1..31 && due.toIntOrNull() in 1..31 && close.toIntOrNull() != due.toIntOrNull())
-    val duplicate = book.sources.any { it.id != old?.id && it.name.equals(trimmed,true) } ||
-        (payments + "No account").any { it.equals(trimmed,true) }
-    val sensitive = trimmed.filter { it.isDigit() }.length > 6
-    fun persist(value: Source) {
-        m.change({
-            if (m.draft != null) {
-                if (m.draft!!.row.kind == Kind.Transfer && m.addingDestination) {
-                    val d = m.draft!!
-                    m.draft = d.copy(row=d.row.copy(destination=value.id,category=if (card) "Card payment" else "Transfer"))
-                } else m.choose(value.choice())
-            } else m.tell(if (value.archived) "Archived · History kept" else "Wallet updated")
-            m.panel = null
-        }) {
-            save(value)
-            if (old != null && old.name != value.name && book.prefs.savedGroup == 3 && book.prefs.savedReport == old.name) {
-                save(book.prefs.copy(savedReport=value.name))
-            }
-        }
-    }
-    Sheet(m, if (old == null) "Add bank or card" else "Account details") {
-        if (old == null) Segments(listOf("UPI bank","Credit card","RuPay"),type.ordinal) {
-            type = SourceType.entries[it]; method = type.methods.first()
-        } else Label(type.title,15,colors.faint)
-        Input("Nickname",name,32) { name = it }
-        Label(when {
-            duplicate -> "Choose another name, including for archived accounts."
-            sensitive -> "Use a nickname without the account or card number."
-            type == SourceType.RuPay -> "Use the same card for UPI and card purchases. Choose its usual method below."
-            else -> "A name like HDFC Salary is enough. Keep your account and card numbers private."
-        },14,if (duplicate || sensitive) colors.alert else colors.faint)
-        if (type.methods.size > 1) Segments(type.methods,type.methods.indexOf(method)) { method = type.methods[it] }
-        Option(R.drawable.ic_pin,"Pin in Quick pick","Show this account first",pin) { pin = !pin }
-        if (card) {
             HorizontalDivider(color=colors.rule)
-            Label("Billing cycle · optional",16,weight=600)
-            Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { Input("Statement day",close,2,true) { close = it.filter(Char::isDigit) } }
-                Box(Modifier.weight(1f)) { Input("Due day",due,2,true) { due = it.filter(Char::isDigit) } }
+            if(destination) Option(R.drawable.ic_banknote,"Other destination") { pick(Payment(null,"Bank")) }
+            else Row(verticalAlignment=Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).heightIn(min=58.dp).clickable { pick(Payment(null,"Cash")) },
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    Glyph(R.drawable.ic_banknote,22,colors.faint)
+                    Label("Cash",16,weight=600)
+                    if(d.row.payment=="Cash") Glyph(R.drawable.ic_check,18,colors.accent)
+                }
+                TextButton(onClick={generic=!generic}) {
+                    Label(if(generic) "Back to wallet" else "Other methods",14,colors.accent,600)
+                }
             }
-            Label("Enter two different days from 1 to 31. Short months use their last day.",14,
-                if (dateOk) colors.faint else colors.alert)
-        }
-        Action(if (old != null) "Save changes" else if (m.draft != null) "Add and use" else "Add to wallet",
-            enabled = !m.busy && !sensitive && trimmed.isNotBlank() && !duplicate && dateOk) {
-            persist((old ?: Source(name=trimmed,type=type)).copy(name=trimmed,preferred=method,pinned=pin,
-                closing=if(card) close.toIntOrNull() ?: 0 else 0,due=if(card) due.toIntOrNull() ?: 0 else 0))
-        }
-        if (old != null) Action(if(old.archived) "Bring back to wallet" else "Archive account", R.drawable.ic_folder_open,false) {
-            persist(old.copy(archived=!old.archived))
         }
     }
 }

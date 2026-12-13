@@ -8,12 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.layout.ContentScale
 
 @Composable fun Settings(m: JournalModel) {
     val p = m.prefs
@@ -53,11 +48,11 @@ import androidx.compose.ui.layout.ContentScale
                 Top("Appearance") { m.back() }
                 val modes = listOf("System","Daylight","Night")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf(R.drawable.sunrise,R.drawable.grove).forEachIndexed { i, id ->
+                    repeat(2) { i ->
                         Column(Modifier.weight(1f).clickable { m.settings(p.copy(theme = modes[i+1])) }) {
                             val shape = RoundedCornerShape(20.dp)
-                            Image(painterResource(id),null,Modifier.fillMaxWidth().height(110.dp).clip(shape)
-                                .border(2.dp, if (p.theme == modes[i+1]) colors.accent else colors.rule,shape), contentScale = ContentScale.Crop)
+                            Horizon(i == 1,Modifier.fillMaxWidth().height(110.dp).clip(shape)
+                                .border(2.dp, if (p.theme == modes[i+1]) colors.accent else colors.rule,shape))
                             Label(modes[i+1],modifier = Modifier.padding(top = 8.dp))
                         }
                     }
@@ -100,7 +95,7 @@ import androidx.compose.ui.layout.ContentScale
                     Option(R.drawable.ic_folder_lock,"Backup & export","Google sync, encrypted copies and Excel") { m.go(Screen.Data) }
                 }
                 Label("Currency · " + currencies[p.currency] + " (" + p.currency + ")",15,colors.faint)
-                Label("Cointrack 0.3.0",14,colors.faint)
+                Label("Cointrack 0.5.0",14,colors.faint)
             }
         }
     }

@@ -13,6 +13,14 @@ Room is authoritative. A save is local. A persisted Android network job compares
 
 The folder and reports have private Drive metadata identifying the installation and file purpose. An ordinary file with the same name is left alone. Monthly files are created for months with entries or budget changes. Previously published months stay in sync if the last entry is deleted. The app keeps one Google Sheet and one Excel workbook for each month. It compares rows including their stable transaction IDs and writes changed ranges at explicit positions. It refreshes the Excel file under the same Drive ID. This handles edits, refunds, duplicates after a dropped response, undo and changes of month. If you want to experiment, make a separate copy. Spreadsheet edits do not flow back to the phone.
 
+### Recover a monthly report
+
+If sync reports a changed Sheet layout, move the edited file outside the managed Cointrack folder to keep your changes. Then tap **Sync now**. Cointrack can recreate a missing report from local history. If there are multiple copies, leave only the intended one in the folder. Sync can follow a previously recorded file ID among copies. When the choice is ambiguous, Cointrack stops updating that file and shows an error. Your local ledger remains available.
+
+These checks protect against missing tabs and ambiguous files. Cointrack can still overwrite edits inside a recognized report. Keep personal formulas and annotations in a separate copy outside the managed folder.
+
+### Monthly workbook
+
 | Tab | What it shows |
 | --- | --- |
 | Overview | Net spending, income, outstanding refunds and category and weekly comparisons |

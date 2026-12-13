@@ -35,6 +35,43 @@ class WalletTest {
         assertEquals(bank.name,archived.account(base.choice()))
         assertNull(archived.suggest("").payment)
     }
+    @Test fun debitCardSuffixRoundTripsOnlyInBackup() {
+        val debit=Source(name="Axis debit",type=SourceType.Debit,lastFour="0042",product="axis")
+        val row=base.withPayment(debit.choice())
+        val book=data(listOf(row)).copy(sources=listOf(debit))
+        book.validate()
+        assertEquals("Debit card",row.payment)
+        assertFalse(debit.type.isCredit)
+        assertTrue(book.paidWith(row).contains("•• 0042"))
+        val password="fixture-only".toCharArray()
+        assertEquals(book,Archive.read(Archive.encrypt(book,password).inputStream(),password))
+        val sheets=MonthlyBooks(book).render("2026-12")
+        assertTrue(sheets.transactions.rows.single().contains("Axis debit"))
+        assertFalse(sheets.tabs.any { tab -> tab.rows.flatten().any { it.toString().contains("•• 0042") || it == "0042" } })
+        listOf("42","00x2","12345","1234567812345678").forEach { value ->
+            assertThrows(IllegalArgumentException::class.java) { debit.copy(lastFour=value).validate() }
+        }
+        assertThrows(IllegalArgumentException::class.java) { bank.copy(lastFour="1234").validate() }
+        assertThrows(IllegalArgumentException::class.java) { debit.copy(closing=5,due=10).validate() }
+    }
+
+    @Test fun catalogsAndHistoricalRoutes() {
+        assertEquals(17,merchants.distinctBy { it.name }.size)
+        assertTrue(merchants.all { it.category in expenses })
+        assertEquals("Shopping",merchantBrand(" Amazon ")!!.category)
+        assertEquals("Groceries",merchantBrand("amazon now")!!.category)
+        assertEquals(9,creditCards.distinctBy { it.key }.size)
+        assertEquals(2,creditCards.count { it.key.startsWith("sapphiro-") })
+        val records=List(5) { base.copy(id="trip-$it",payment=if(it%2==0) "UPI" else "Bank") }
+        val book=data(records)
+        book.validate()
+        assertEquals(bank.choice(),book.suggest(base.merchant).payment)
+        assertEquals(1,book.paymentSources().count { it.id==bank.id })
+        assertEquals(listOf("UPI"),book.quickChoices().filter { it.sourceId==bank.id }.map { it.method })
+        assertEquals(1,SourceType.RuPay.section)
+        assertEquals(2,SourceType.Debit.section)
+    }
+
     @Test fun purchaseTrackedOnceInBothViews() {
         val purchase = base.copy(sourceId=card.id)
         val secondary = purchase.copy(id="second",payment="Card",amount=13000)
