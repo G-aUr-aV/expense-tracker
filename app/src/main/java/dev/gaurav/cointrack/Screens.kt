@@ -30,10 +30,11 @@ import androidx.compose.ui.layout.ContentScale
                     }
                 }
             }
+            Screen.Cloud -> CloudScreen(m)
             Screen.Data -> {
                 Top("Backup & export") { m.back() }
-                Label("Your ledger lives on this device. Save a copy before moving to another phone.",16,colors.faint)
-                Heading("Encrypted copy", 24)
+                CloudEntry(m)
+                Heading("Manual backup", 24)
                 CardGroup {
                     Option(R.drawable.ic_file_lock2,"Create backup","Choose a password and save location") { m.panel = Panel.Backup }
                     HorizontalDivider(color = colors.rule)
@@ -46,7 +47,7 @@ import androidx.compose.ui.layout.ContentScale
                         m.panel = Panel.Export
                     }
                 }
-                Label("Use the Android file picker to save locally or in a cloud folder you choose. There are no automatic uploads.",15,colors.faint)
+                Label("Manual files go to a location you choose. Automatic uploads are optional.",15,colors.faint)
             }
             Screen.Appearance -> {
                 Top("Appearance") { m.back() }
@@ -92,12 +93,14 @@ import androidx.compose.ui.layout.ContentScale
                 }
                 Heading("Ledger",24)
                 CardGroup {
+                    Option(R.drawable.ic_wallet_minimal,"Wallet","Banks, cards and billing cycles") { m.openWallet() }
+                    Option(R.drawable.ic_repeat2,"Routines","Shortcuts, renewals and refunds") { m.openWallet(Screen.Plans) }
                     Option(R.drawable.ic_tags,"Categories",p.categories().size.toString() + " expense categories") { m.go(Screen.Categories) }
                     HorizontalDivider(color = colors.rule)
-                    Option(R.drawable.ic_folder_lock,"Backup & export","Encrypted copy or Excel file") { m.go(Screen.Data) }
+                    Option(R.drawable.ic_folder_lock,"Backup & export","Google sync, encrypted copies and Excel") { m.go(Screen.Data) }
                 }
                 Label("Currency · " + currencies[p.currency] + " (" + p.currency + ")",15,colors.faint)
-                Label("Cointrack 0.1.0 · Grove",14,colors.faint)
+                Label("Cointrack 0.3.0",14,colors.faint)
             }
         }
     }

@@ -4,7 +4,7 @@ Start with the [side-by-side comparison](docs/grove/compare.html) from a local c
 
 ## Interface rules
 
-- Keep the amount, category, payment method, date and Save in the same draft. Long notes, merchants and pinning live behind Add details.
+- Keep the amount, category, payment method, date and Save in the same draft. Choose a merchant or add a note from the Merchant chip. Quick pick keeps the current source and an alternative beside each other. A manual choice overrides the learned suggestion.
 - Use the landscape to frame the daily total. Night uses moonlight, pine and lime. Daylight uses amber skies, warm paper and deep green. Use DM Serif Text Italic for headings and DM Sans for numerals and controls.
 - At 390 × 844 dp reserve the lower part of the screen for the keypad and Save. At small heights, shrink or hide the illustration first. Let the details scroll. Keep tappable controls at least 48 dp and respect system insets.
 - Use the entry sheet transition to preserve context, and animate the new row and daily total together. Respect reduced motion and haptic choices. Show Undo above navigation. Make a saved entry and a budget overrun understandable without color.

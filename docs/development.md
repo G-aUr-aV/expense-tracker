@@ -16,7 +16,7 @@ python3 tools/verify_apk.py --test-sign app/build/outputs/apk/release/app-releas
 
 The last command signs a temporary copy with a disposable key and removes both when finished. It checks APK integrity, signature, alignment, package ID, version, permission and component allowlists, backup flags and unwanted files. To inspect an already signed release, run `python3 tools/verify_apk.py path/to/signed.apk` without the flag. The policy rejects debuggable APKs.
 
-On x86-64 Linux, Robolectric also exercises the native Compose UI. Linux ARM64 skips that class because the native graphics library is unavailable. See `app/build/reports/tests/testDebugUnitTest` and `app/build/reports/grove`. The CI emulators use synthetic data only. The device script is restricted to a disposable GitHub Actions emulator.
+Robolectric exercises the native Compose UI and Room upgrade on x86-64 and ARM64 Linux. See `app/build/reports/tests/testDebugUnitTest` and `app/build/reports/grove`. The CI emulators use synthetic data only. The device script is restricted to a disposable GitHub Actions emulator.
 
 ## Install a development build
 

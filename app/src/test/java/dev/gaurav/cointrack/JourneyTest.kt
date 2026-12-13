@@ -115,12 +115,223 @@ class JourneyTest {
         begin()
         ui.runOnIdle { model.launchAdd() }
         tap("2"); tap("9"); icon("Backspace"); tap("4"); tap("0")
-        tap("UPI"); tap("Cash")
+        tap("UPI"); ui.onAllNodesWithText("Cash").onLast().performClick()
         tap("Save ₹240")
         await("₹240 saved · Cash")
         ui.runOnIdle {
             Assert.assertEquals(24000L, model.entries.single().amount)
             Assert.assertEquals("Cash",model.entries.single().payment)
         }
+    }
+
+    @Test fun quickPickWalletAndReport() {
+        begin()
+        val first = Source(name="HDFC Salary",type=SourceType.Bank)
+        val second = Source(name="SBI Daily",type=SourceType.Bank)
+        val credit = Source(name="Axis RuPay",type=SourceType.RuPay,closing=5,due=22)
+        val lunch = Entry(amount=24000,category="Dining out",payment="UPI",merchant="Udupi Café",sourceId=first.id)
+        val metro = lunch.copy(id="train",amount=2400,category="Transport",merchant="Metro",sourceId=credit.id)
+        val renewal = Routine(merchant="Studio",category="Leisure",amount=42000,method="Card",sourceId=credit.id,
+            frequency=Frequency.Monthly,firstDue=LocalDate.now().toString())
+        ui.runOnIdle {
+            model.change {
+                save(first); save(second); save(credit); save(renewal)
+                insert((0..4).map { lunch.copy(id="lunch$it",created=11L+it,sourceId=if (it==0) second.id else first.id) }+metro.copy(created=1))
+            }
+        }
+        await("₹1,224")
+        capture("wallet-today")
+        icon("Add expense")
+        tap("2"); tap("4"); tap("0")
+        tap("Merchant")
+        tap("Udupi Café")
+        await("4 of last 5 visits")
+        capture("quick-pick")
+        tap("SBI Daily")
+        tap("Udupi Café")
+        tap("Metro")
+        ui.runOnIdle {
+            Assert.assertEquals(second.id,model.draft!!.row.sourceId)
+            Assert.assertEquals("Transport",model.draft!!.row.category)
+            Assert.assertEquals("240",model.draft!!.raw)
+        }
+        tap("Save ₹240")
+        await("₹1,464")
+        tap("Review")
+        tap("Accounts")
+        capture("accounts")
+        tap("SBI Daily")
+        await("₹480")
+        tap("Metro")
+        icon("Close")
+        await("₹480")
+        icon("Back to report")
+        tap("Today")
+        tap("Wallet")
+        capture("wallet")
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Routines & subscriptions"))
+        ui.onNodeWithText("Routines & subscriptions").performScrollTo().performClick()
+        await("Log payment")
+        capture("upcoming")
+        ui.onNodeWithText("Log payment").performScrollTo().performClick()
+        tap("Save ₹420")
+        await("Undo")
+        ui.runOnIdle { Assert.assertEquals(model.today.plusMonths(1),renewal.nextDue(model.entries)) }
+        tap("Undo")
+        await("Undone")
+        ui.runOnIdle { Assert.assertEquals(model.today,renewal.nextDue(model.entries)) }
+    }
+
+    @Test fun sharedPaymentRequiresReviewAndChecksDuplicates() {
+        begin()
+        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_TEXT,"Paid ₹240 to Udupi Café via UPI")
+        ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
+        await("Save ₹240")
+        tap("Save ₹240")
+        await("₹240")
+        ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
+        await("Save ₹240")
+        tap("Save ₹240")
+        await("Already recorded?")
+        tap("Keep existing purchase")
+        await("₹240")
+        ui.runOnIdle { Assert.assertEquals(1,model.entries.size) }
+    }
+
+    @Test fun createBankDuringEntryThenUseWallet() {
+        begin()
+        icon("Add expense")
+        tap("5"); tap("0")
+        tap("Add bank or card")
+        ui.onNode(hasSetTextAction()).performTextInput("SBI Daily")
+        ui.onNodeWithText("Add and use").performScrollTo().performClick()
+        await("Your choice")
+        tap("Save ₹50")
+        await("₹50 saved · SBI Daily · UPI")
+        tap("Wallet")
+        ui.runOnIdle {
+            val bank = model.book!!.sources.single()
+            Assert.assertEquals("SBI Daily",bank.name)
+            Assert.assertEquals(bank.id,model.entries.single().sourceId)
+        }
+        ui.onAllNodesWithText("SBI Daily").onFirst().performClick()
+        await("Save expense")
+        tap("7"); tap("0")
+        tap("Save ₹70")
+        await("₹120")
+    }
+
+    @Test @Config(qualifiers = "en-rIN-w390dp-h844dp-notnight-mdpi")
+    fun dayReportAndStatement() {
+        begin()
+        val day = LocalDate.of(2026,12,13)
+        val bank = Source(name="Salary",type=SourceType.Bank)
+        val card = Source(name="Axis RuPay",type=SourceType.RuPay,closing=5,due=22)
+        val home = Source(name="Home",type=SourceType.Bank)
+        val entries = (0..1).flatMap { offset ->
+            listOf(1,2,4,5,7,8,9,11,13).mapIndexed { i, date ->
+                val source = listOf(bank,card,home,card)[i%4]
+                Entry(day=day.minusMonths(offset.toLong()).withDayOfMonth(date).toString(),
+                    amount=(if(offset == 0) listOf(160,690,40,240,935,450,2825,350,60) else listOf(300,200,400,90,530,1205,430,150,495))[i]*100L,
+                    merchant=listOf("Udupi Café","Metro","Blue Tokai","Blinkit")[i%4],
+                    category=listOf("Dining out","Transport","Coffee","Groceries")[i%4],sourceId=source.id,payment=if (i%4 == 1) "Card" else "UPI")
+            }
+        }
+        ui.runOnIdle {
+            model.today = day
+            model.month = java.time.YearMonth.from(day)
+            model.change { save(bank); save(card); save(home); insert(entries) }
+        }
+        await("₹60")
+        tap("Review")
+        tap("Accounts")
+        ui.mainClock.advanceTimeBy(550)
+        capture("day-report")
+        ui.onNode(hasContentDescription("Cumulative spending",substring=true)).performTouchInput { click(androidx.compose.ui.geometry.Offset(width - 3f, center.y)) }
+        await("13 December")
+        icon("Previous day")
+        await("12 December")
+        icon("Close")
+        tap("Axis RuPay")
+        ui.mainClock.advanceTimeBy(550)
+        capture("day-drill")
+        ui.runOnIdle { model.openWallet() }
+        ui.onNodeWithText("Card statements").performScrollTo()
+        ui.onAllNodesWithText("Axis RuPay").onLast().performScrollTo().performClick()
+        await("Record full bill payment")
+        capture("day-statement")
+        tap("Record full bill payment")
+        tap("9"); tap("3"); tap("0"); tap("Save ₹930")
+        await("Payment logged")
+        ui.runOnIdle {
+            Assert.assertEquals(0L,model.entries.single { it.kind == Kind.Transfer }.spent())
+            Assert.assertTrue(model.book!!.settled(card,card.closedCycle(day)))
+        }
+    }
+
+    @Test fun createAndRemoveMerchantRule() {
+        begin()
+        tap("Routines")
+        tap("New routine")
+        ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Blue Tokai")
+        ui.onNodeWithText("Always use these details").performScrollTo().performClick()
+        ui.onNodeWithText("Save routine").performScrollTo().performClick()
+        await("Routine saved")
+        ui.runOnIdle { Assert.assertEquals("Your rule",model.book!!.suggest("blue tokai").reason) }
+        tap("Use routine")
+        await("Save expense")
+        tap("9"); tap("0"); tap("Save ₹90")
+        await("₹90 saved · UPI")
+        icon("Edit Blue Tokai")
+        ui.onNodeWithText("Remove routine").performScrollTo().performClick()
+        await("Routine removed")
+        ui.runOnIdle {
+            Assert.assertTrue(model.book!!.routines.isEmpty())
+            Assert.assertEquals("Blue Tokai",model.entries.single().merchant)
+        }
+    }
+
+    @Test @Config(qualifiers = "en-rIN-w360dp-h720dp-notnight-mdpi")
+    fun cloudInDaylight() {
+        begin()
+        ui.runOnIdle { model.go(Screen.Cloud) }
+        await("Connect Google account")
+        ui.onNodeWithText("Connect Google account").performScrollTo().assertIsDisplayed()
+        capture("day-cloud")
+        ui.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { model.back() }
+        await("Backup & export")
+    }
+
+    @Test fun cloudChoicesAreOptIn() {
+        begin()
+        icon("Settings")
+        ui.onNodeWithText("Backup & export").performScrollTo().performClick()
+        await("Google Drive & Sheets")
+        capture("data")
+        tap("Google Drive & Sheets")
+        await("Connect Google account")
+        capture("cloud")
+        val store = CloudStore(ui.activity)
+        ui.runOnIdle { store.connect("demo@example.org") }
+        await("Connected · Uploads off")
+        tap("Encrypted backups")
+        await("Enable encrypted backups")
+        ui.onNodeWithText("Enable encrypted backups").assertIsNotEnabled()
+        ui.runOnIdle { model.back() }
+        tap("Monthly spreadsheets")
+        await("Enable monthly spreadsheets")
+        Assert.assertFalse(store.plan().enabled)
+        tap("Enable monthly spreadsheets")
+        await("Sync now")
+        Assert.assertTrue(store.plan().sheets)
+        Assert.assertNull(store.plan().secret)
+        capture("queued")
+        ui.onNodeWithText("Disconnect this phone").performScrollTo().performClick()
+        await("Disconnect")
+        tap("Disconnect")
+        await("Connect Google account")
+        Assert.assertFalse(store.plan().enabled)
     }
 }

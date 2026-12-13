@@ -71,7 +71,26 @@ class MainActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); accept(intent) }
     private fun accept(intent: Intent) {
-        if (intent.action == "dev.gaurav.cointrack.ADD") journal.launchAdd()
+        when (intent.action) {
+            "dev.gaurav.cointrack.ADD" -> journal.launchAdd()
+            OPEN_PLANS -> journal.queue { openWallet(Screen.Plans) }
+            ROUTINE -> intent.getStringExtra("routine")?.let { id ->
+                journal.queue {
+                    val r = book?.routines?.find { it.id == id }
+                    if (r == null) tell("This routine has been removed") else useRoutine(r)
+                }
+            }
+            Intent.ACTION_SEND -> {
+                val uri = if (intent.type?.startsWith("image/") == true)
+                    androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
+                    else null
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.take(16000)?.toString()
+                if (uri?.scheme == "content" || !text.isNullOrBlank()) {
+                    journal.queue { receive(text,uri) }
+                }
+                setIntent(Intent(Intent.ACTION_MAIN))
+            }
+        }
     }
 }
 
@@ -98,6 +117,13 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
         }
         return
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(m.prefs.reminders) {
+        if (!scheduleChecks(context,m.prefs.reminders) && m.prefs.reminders) m.tell("Couldn’t schedule payment reminders")
+    }
+    LaunchedEffect(m.prefs.currency,m.draft == null,m.panel,m.busy,m.pending,m.reading) {
+        m.deliverPending()
+    }
     val today = m.today
     val rows = remember(m.entries, today) { m.entries.filter { it.day == today.toString() } }
     val spent = rows.sumOf { it.spent() }
@@ -107,6 +133,12 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
     LaunchedEffect(m.feedbackId) { if (m.screen == Screen.Today && m.message.isNotEmpty()) todayScroll.scrollToItem(0) }
     if (m.prefs.currency.isEmpty()) {
         Welcome(m)
+    } else if (m.reading) {
+        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
+            CircularProgressIndicator()
+            Heading("Reading receipt…",26,Modifier.padding(16.dp))
+            Label("On this device",15,colors.faint)
+        }
     } else if (m.draft != null) {
         Capture(m, m.draft!!, spent)
     } else {
@@ -117,6 +149,9 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
                     Screen.Review -> Review(m, reviewScroll, drillScroll)
                     Screen.Budgets -> Budgets(m)
                     Screen.Expense -> Details(m)
+                    Screen.Wallet -> WalletScreen(m)
+                    Screen.Statement -> Statement(m)
+                    Screen.Plans -> Plans(m)
                     else -> Settings(m)
                 }
             }
@@ -214,6 +249,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
                 Label(m.today.print("d MMMM"), 14, colors.faint)
             }
         }
+        item { TodayTools(m) }
         if (rows.isEmpty()) item {
             Column(Modifier.padding(horizontal = 22.dp)) {
                 EmptyState(R.drawable.ic_sprout, "A fresh start", "Your first expense today will appear here.")

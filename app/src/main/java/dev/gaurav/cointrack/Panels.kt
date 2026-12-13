@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.*
                         val shape = RoundedCornerShape(18.dp)
                         Column(Modifier.weight(1f).clip(shape).background(if (selected) colors.soft else colors.surface)
                             .border(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.rule, shape)
-                            .clickable { m.draft = d.copy(row = d.row.copy(category = value)); m.back() }
+                            .clickable { m.draft = d.copy(row = d.row.copy(category = value), manualCategory = true); m.back() }
                             .padding(vertical = 13.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Badge(value)
@@ -40,22 +40,71 @@ import androidx.compose.ui.unit.*
             }
             if (!income) Action("New category", R.drawable.ic_plus, false) { m.panel = Panel.NewCategory }
         }
-        Panel.Payment -> if (d != null) Sheet(m,"Payment method") {
-            val icons = listOf(R.drawable.ic_smartphone,R.drawable.ic_credit_card,R.drawable.ic_banknote,R.drawable.ic_landmark)
-            payments.forEachIndexed { i, value ->
-                Option(icons[i], value, checked = value == d.row.payment) {
-                    m.draft = d.copy(row = d.row.copy(payment = value)); m.back()
+        Panel.Payment, Panel.Destination -> if (d != null) PaymentSheet(m,d)
+        Panel.Account -> AccountEditor(m)
+        Panel.Routine -> RoutineEditor(m)
+        Panel.Type -> if (d != null) Sheet(m,"Entry type") {
+            listOf(Kind.Expense,Kind.Income,Kind.Transfer).forEach { kind ->
+                val category = when (kind) {
+                    Kind.Transfer -> "Transfer"
+                    Kind.Income -> incomes.first()
+                    else -> expenses.first()
+                }
+                Option(when(kind) {
+                    Kind.Transfer -> R.drawable.ic_repeat2
+                    Kind.Income -> R.drawable.ic_coins
+                    else -> R.drawable.ic_receipt_text
+                },kind.name,if (kind == Kind.Transfer) "Move money or pay a credit card bill" else "") {
+                    if (d.row.kind != kind) m.draft = d.copy(row=d.row.copy(kind=kind,category=category,
+                        destination=null,pinned=false,routineId=null),manualCategory=false,reason="")
+                    if (kind == Kind.Transfer) m.panel = Panel.Destination else m.back()
                 }
             }
+        }
+        Panel.Duplicate -> if (d != null) Sheet(m,"Already recorded?") {
+            val candidate = d.row.copy(amount = parseAmount(d.raw,m.code) ?: 0)
+            m.entries.firstOrNull { it.matchesReceipt(candidate) }?.let {
+                Label("A similar purchase is already in your ledger.",15,colors.faint)
+                CardGroup {
+                    Label(it.label() + " · " + m.label(it.amount),18,weight=600)
+                    Label(it.day + " · " + m.book!!.paidWith(it),14,colors.faint)
+                }
+            }
+            Action("Keep existing purchase") { m.back(); m.draft = null }
+            Action("Save another purchase",R.drawable.ic_plus,false,!m.busy) { m.commit(confirmed=true) }
         }
         Panel.Details -> if (d != null) Sheet(m, "Add details") {
             var merchant by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.merchant) }
             var note by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.note) }
             var pin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.row.pinned) }
+            fun use(name: String) {
+                m.draft = d.copy(row = d.row.copy(note = note, pinned = pin))
+                m.merchant(name)
+                m.back()
+            }
+            if (d.row.kind == Kind.Expense && !d.editing && !d.shared && d.row.occurrence == null) {
+                val routines = m.book!!.routines.filter { it.frequency == Frequency.Once }
+                if (routines.isNotEmpty()) {
+                    Label("Routines",14,colors.faint)
+                    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        routines.forEach { r -> Pill(r.title(),false) {
+                            m.draft = d.copy(row = d.row.copy(note=note,pinned=pin))
+                            m.useRoutine(r)
+                        } }
+                    }
+                }
+            }
             Input("Merchant or source", merchant) { merchant = it }
+            val names = remember(m.entries,merchant) {
+                m.entries.asSequence().filter { it.kind == d.row.kind }.map { it.merchant }
+                    .filter { it.isNotBlank() && (merchant == d.row.merchant || it.contains(merchant,true)) && it != merchant }.distinctBy { it.lowercase() }.take(8).toList()
+            }
+            if (names.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+                names.forEach { name -> Pill(name,false) { use(name) } }
+            }
             Input("Note", note, 300) { note = it }
             if (d.row.kind == Kind.Expense) Option(R.drawable.ic_pin,"Pin this purchase","Repeat it from Today", pin) { pin = !pin }
-            Action("Use details") { m.draft = d.copy(row = d.row.copy(merchant = merchant, note = note, pinned = pin)); m.back() }
+            Action("Use details") { use(merchant) }
         }
         Panel.NewCategory -> Sheet(m, "New category") {
             val name = m.newName.trim()
@@ -64,7 +113,7 @@ import androidx.compose.ui.unit.*
             if (duplicate) Label("This category already exists.", 14, colors.alert)
             Action("Create category",enabled = name.isNotEmpty() && !duplicate && m.prefs.custom.length < 4070 && !m.busy) {
                 m.settings(m.prefs.copy(custom = listOf(m.prefs.custom,name).filter { it.isNotEmpty() }.joinToString("|"))) {
-                    if (d != null) m.draft = d.copy(row = d.row.copy(category = name))
+                    if (d != null) m.draft = d.copy(row = d.row.copy(category = name), manualCategory = true)
                     m.newName = ""; m.back()
                 }
             }
@@ -87,8 +136,8 @@ import androidx.compose.ui.unit.*
             Badge(row.category)
             Label(row.category,20,weight = 600)
         }
-        Label((if (row.kind == Kind.Expense) "−" else "+") + m.label(row.amount), 42, weight = 600)
-        Label(java.time.LocalDate.parse(row.day).print("EEEE, d MMMM yyyy") + " · " + row.payment, 15,colors.faint)
+        Label((when (row.kind) { Kind.Expense -> "−"; Kind.Transfer -> "↔ "; else -> "+" }) + m.label(row.amount), 42, weight = 600)
+        Label(java.time.LocalDate.parse(row.day).print("EEEE, d MMMM yyyy") + " · " + m.book!!.paidWith(row), 15,colors.faint)
         CardGroup {
             if (row.merchant.isNotBlank() || row.note.isNotBlank()) {
                 Label(row.merchant.ifEmpty { "Note" }, weight = 600, modifier = Modifier.padding(top = 6.dp))
@@ -110,6 +159,14 @@ import androidx.compose.ui.unit.*
                 val remaining = m.book!!.available(row)
                 if (remaining > 0) Option(R.drawable.ic_undo2,"Record a refund","Up to " + m.label(remaining)) { m.start(row, refund = true) }
                 else Label("Fully refunded", 16, colors.accent)
+                if (remaining > 0) Option(R.drawable.ic_calendar_days,"Waiting for a refund","Track in Routines",row.waiting) {
+                    m.update(row.copy(waiting=!row.waiting))
+                }
+                Option(R.drawable.ic_zap,"Make a routine","Add a shortcut, rule or subscription") {
+                    m.routineSeed = Routine(merchant=row.merchant,category=row.category,sourceId=row.sourceId,
+                        method=row.payment,amount=row.amount)
+                    m.panel=Panel.Routine
+                }
                 m.entries.filter { it.parent == row.id }.forEach { refund ->
                     Option(R.drawable.ic_receipt_text,"Refund · " + m.label(refund.amount), refund.day) { m.selected = refund.id }
                 }

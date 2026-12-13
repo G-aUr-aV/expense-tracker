@@ -80,7 +80,7 @@ private fun JournalModel.fileAction(uri: Uri?, restore: Boolean = false, export:
             Sheet(m, if (restore) "Restore backup" else "Create backup") {
                 var password by remember { mutableStateOf("") }
                 var second by remember { mutableStateOf("") }
-                Label(if (restore) "Choose a .grove file from this version of Cointrack. You’ll review it before replacing anything."
+                Label(if (restore) "Choose a Cointrack backup from your device or Google Drive. Older .grove files also work. You’ll review it first."
                     else "Use at least 10 characters. Keep this password safe. You’ll need it to restore your ledger.", 16,colors.faint)
                 Input("Password", password, 128, secret = true) { password = it }
                 if (!restore) {
@@ -92,7 +92,7 @@ private fun JournalModel.fileAction(uri: Uri?, restore: Boolean = false, export:
                     m.files.clear()
                     m.files.password = password.toCharArray()
                     m.error = ""
-                    if (restore) open.launch(arrayOf("*/*")) else create.launch("Cointrack-" + m.today + ".grove")
+                    if (restore) open.launch(arrayOf("*/*")) else create.launch("Cointrack-" + m.today + ".cointrack")
                 }
             }
         }
@@ -102,8 +102,13 @@ private fun JournalModel.fileAction(uri: Uri?, restore: Boolean = false, export:
                     Label(data.prefs.currency + " · " + data.entries.size + " entries", 20, weight = 600)
                     Label("Last entry · " + (data.entries.maxOfOrNull { it.day } ?: "None"), 15, colors.faint)
                     Label("Budget revisions · " + data.limits.size, 15, colors.faint)
+                    Label("Wallet · ${data.sources.size} accounts · ${data.routines.size} routines",15,colors.faint)
                 }
-                Label("This replaces all current entries, budgets and settings. This action can’t be undone.", 16, colors.alert)
+                Label("This replaces all current entries, accounts, routines, budgets and settings. This action can’t be undone.", 16, colors.alert)
+                val context = androidx.compose.ui.platform.LocalContext.current
+                if (remember { CloudStore(context).plan().enabled }) {
+                    Label("Automatic sync is on. The restored ledger will update this phone’s Drive files.",15,colors.alert)
+                }
                 Action("Replace ledger", R.drawable.ic_upload, enabled = !m.busy) {
                     m.change({
                         m.files.clear(); m.draft = null; m.filter = ""; m.search = ""; m.searching = false
@@ -123,7 +128,7 @@ private fun JournalModel.fileAction(uri: Uri?, restore: Boolean = false, export:
             }
             val count = m.entries.count { it.day.startsWith(month.toString()) }
             Label("$count entries · " + m.code, 17)
-            Label("This Excel file includes merchants, payment methods, notes and reflections. Anyone with the file can read it.", 15,colors.faint)
+            Label("This Excel file includes merchants, account nicknames, payment methods, notes and reflections. Anyone with the file can read it.", 15,colors.faint)
             Action("Save Excel file",R.drawable.ic_file_spreadsheet,enabled = count > 0 && !m.busy) {
                 workbook.launch("Cointrack-$month.xlsx")
             }

@@ -37,14 +37,15 @@ fun money(value: Long, code: String): String {
     return (if (value < 0) "−" else "") + symbol(code) + local
 }
 
-@Serializable enum class Kind { Expense, Income, Refund }
+@Serializable enum class Kind { Expense, Income, Refund, Transfer }
 
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 @Entity(tableName = "entries", indices = [Index("day"), Index("parent")])
 data class Entry(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
-    val created: Long = System.currentTimeMillis(),
-    val day: String = LocalDate.now().toString(),
+    @kotlinx.serialization.EncodeDefault val created: Long = System.currentTimeMillis(),
+    @kotlinx.serialization.EncodeDefault val day: String = LocalDate.now().toString(),
     val amount: Long,
     val category: String,
     val payment: String,
@@ -53,13 +54,21 @@ data class Entry(
     val note: String = "",
     val parent: String? = null,
     val pinned: Boolean = false,
-    val reflection: String = ""
+    val reflection: String = "",
+    val sourceId: String? = null,
+    val destination: String? = null,
+    val statement: String? = null,
+    val routineId: String? = null,
+    val occurrence: String? = null,
+    val receiptHash: String? = null,
+    @ColumnInfo(defaultValue = "0") val waiting: Boolean = false
 ) {
     fun spent() = when (kind) {
-        Kind.Income -> 0L
+        Kind.Income, Kind.Transfer -> 0L
         Kind.Expense -> amount
         Kind.Refund -> -amount
     }
+    fun isSpending() = kind == Kind.Expense || kind == Kind.Refund
     fun label() = if (kind == Kind.Refund) "Refund · $category" else merchant.ifBlank { category }
 }
 
@@ -77,20 +86,37 @@ data class Preferences(
     val vibration: Boolean = true,
     val reduced: Boolean = false,
     val hide: Boolean = false,
-    val custom: String = ""
+    val custom: String = "",
+    @ColumnInfo(defaultValue = "1") val learn: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val reminders: Boolean = false,
+    val savedReport: String? = null,
+    val savedGroup: Int? = null
 ) {
     fun categories() = expenses + custom.split('|').filter { it.isNotBlank() }
 }
 
 @Serializable
-data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: List<Limit>) {
+data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: List<Limit>,
+    val sources: List<Source> = emptyList(), val routines: List<Routine> = emptyList()) {
     fun available(e: Entry) = e.amount - entries.filter { it.parent == e.id }.sumOf { it.amount }
     fun limitsAt(month: String) = limits.filter { it.month <= month }.groupBy { it.category }
         .mapValues { (_, revisions) -> revisions.maxBy { it.month }.amount }.filterValues { it > 0 }.toSortedMap()
 
     fun checkEntry(e: Entry, all: Map<String, Entry>, children: Map<String?, List<Entry>>) {
         require(e.amount in 1..MAX_AMOUNT && e.id.length in 1..80)
-        require(e.category in (if (e.kind == Kind.Income) incomes else prefs.categories()))
+        require(e.category in when (e.kind) {
+            Kind.Income -> incomes
+            Kind.Transfer -> listOf("Transfer", "Card payment")
+            else -> prefs.categories()
+        })
+        if (e.sourceId != null) require(e.payment in requireNotNull(source(e.sourceId)).type.methods)
+        if (e.destination != null) require(e.kind == Kind.Transfer && source(e.destination) != null && e.destination != e.sourceId)
+        if (e.statement != null) {
+            require(e.category == "Card payment" && e.kind == Kind.Transfer && e.destination != null)
+            require(LocalDate.parse(e.statement).year in 1900..9999 && e.statement <= e.day)
+        }
+        if (e.occurrence != null) require(e.kind == Kind.Expense && e.routineId != null && LocalDate.parse(e.occurrence).year in 1900..9999)
+        require(e.receiptHash == null || e.receiptHash.matches(Regex("[0-9a-f]{64}")))
         require(e.payment in payments && e.merchant.length <= 80 && e.note.length <= 300)
         require(e.reflection in listOf("", "Worth it", "Unsure", "Skip next time"))
         require(LocalDate.parse(e.day).year in 1900..9999)
@@ -108,6 +134,7 @@ data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: 
         require(prefs.custom.length <= 4096 && prefs.categories().all { it.length <= 24 && it !in incomes })
         require(prefs.categories().distinct().size == prefs.categories().size)
         require(entries.size <= 100000 && limits.size <= 10000)
+        validateWallet()
         val all = entries.associateBy { it.id }
         require(all.size == entries.size)
         val children = entries.groupBy { it.parent }
@@ -124,6 +151,14 @@ interface Accounting {
     @Query("SELECT * FROM entries ORDER BY day DESC, created DESC") fun entries(): List<Entry>
     @Query("SELECT * FROM limits") fun limits(): List<Limit>
     @Query("SELECT * FROM preferences WHERE id=1") fun prefs(): Preferences?
+    @Query("SELECT * FROM sources ORDER BY pinned DESC, name COLLATE NOCASE") fun sources(): List<Source>
+    @Query("SELECT * FROM routines ORDER BY merchant COLLATE NOCASE") fun routines(): List<Routine>
+    @Query("DELETE FROM sources") fun clearSources()
+    @Query("DELETE FROM routines") fun clearRoutines()
+    @Upsert fun save(source: Source)
+    @Upsert fun save(routine: Routine)
+    @Query("UPDATE entries SET routineId=NULL, occurrence=NULL WHERE routineId=:id") fun detachRoutine(id: String)
+    @Delete fun remove(routine: Routine)
     @Upsert fun save(entry: Entry)
     @Upsert fun save(limit: Limit)
     @Upsert fun save(prefs: Preferences)
@@ -134,15 +169,20 @@ interface Accounting {
     @Query("DELETE FROM limits") fun clearLimits()
 }
 
-@Database(entities = [Entry::class, Limit::class, Preferences::class], version = 1)
+@Database(entities = [Entry::class, Limit::class, Preferences::class, Source::class, Routine::class], version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class Accounts : RoomDatabase() {
     abstract fun dao(): Accounting
 }
-fun Accounting.snapshot() = Ledger(prefs() ?: Preferences(), entries(), limits())
+fun Accounting.snapshot() = Ledger(prefs() ?: Preferences(), entries(), limits(), sources(), routines())
 fun Accounting.replaceWith(data: Ledger) {
     data.validate()
     clearEntries()
     clearLimits()
+    clearSources()
+    clearRoutines()
+    data.sources.forEach { save(it) }
+    data.routines.forEach { save(it) }
     save(data.prefs)
     insert(data.entries)
     insertLimits(data.limits)

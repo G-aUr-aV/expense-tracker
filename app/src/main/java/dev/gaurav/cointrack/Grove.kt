@@ -153,9 +153,9 @@ val colors: Palette @Composable get() = LocalPalette.current
             modifier = Modifier.widthIn(max = 156.dp))
     }
 }
-@Composable fun Purchase(m: JournalModel, e: Entry, detail: String = e.payment) {
+@Composable fun Purchase(m: JournalModel, e: Entry, detail: String = m.book!!.paidWith(e)) {
     val credit = e.kind != Kind.Expense
-    RecordRow(e.category, e.label(), detail, (if (credit) "+" else "−") + m.label(e.amount), credit) { m.view(e) }
+    RecordRow(e.category, e.label(), detail, (if (e.kind == Kind.Transfer) "↔ " else if (credit) "+" else "−") + m.label(e.amount), credit) { m.view(e) }
 }
 
 @Composable fun EmptyState(icon: Int, title: String, description: String) {
@@ -166,5 +166,14 @@ val colors: Palette @Composable get() = LocalPalette.current
         }
         Heading(title, 27)
         Label(description, 16, colors.faint, center = true)
+    }
+}
+
+@Composable fun Pill(text: String, active: Boolean, action: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.heightIn(min=48.dp).clip(shape).background(if (active) colors.accent else colors.soft)
+        .semantics { selected = active; role = Role.Button }.clickable(onClick=action)
+        .padding(horizontal=15.dp,vertical=8.dp),contentAlignment=Alignment.Center) {
+        Label(text,14,if (active) colors.on else colors.accent,600,lines=2)
     }
 }
