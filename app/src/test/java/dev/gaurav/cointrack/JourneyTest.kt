@@ -43,12 +43,15 @@ class JourneyTest {
 
     @Test fun addUndoAndEdit() {
         begin()
-        val day = LocalDate.now()
-        val metro = Entry(amount = 6000, category = "Transport", payment = "Card", merchant = "Metro", created = 1)
-        val groceries = Entry(amount = 32000, category = "Groceries", payment = "UPI", created = 2)
+        val day = LocalDate.of(2026,12,13)
+        val metro = Entry(day = day.toString(), amount = 6000, category = "Transport", payment = "Card", merchant = "Metro", created = 1)
+        val groceries = Entry(day = day.toString(), amount = 32000, category = "Groceries", payment = "UPI", created = 2)
         val lunch = Entry(amount = 24000, category = "Dining out", payment = "UPI",
             merchant = "Lunch", pinned = true, day = day.minusDays(1).toString())
-        ui.runOnIdle { model.change { insert(listOf(metro,groceries,lunch)) } }
+        ui.runOnIdle {
+            model.today = day
+            model.change { insert(listOf(metro,groceries,lunch,lunch.copy(id="month",pinned=false,amount=800000,merchant="Rent",category="Bills"))) }
+        }
         await("₹380")
         capture("start")
         icon("Add expense")
@@ -67,7 +70,7 @@ class JourneyTest {
         tap("Lunch")
         tap("Edit entry"); tap("0"); icon("Close")
         ui.onNodeWithText("−₹240").assertExists()
-        ui.runOnIdle { Assert.assertEquals(4, model.entries.size) }
+        ui.runOnIdle { Assert.assertEquals(5, model.entries.size) }
     }
 
     @Test @Config(qualifiers = "en-rIN-w320dp-h560dp-notnight-mdpi", fontScale = 1.5f)

@@ -98,8 +98,8 @@ import java.time.ZoneId
         Column(Modifier.fillMaxSize().padding(top = if (art >= 124.dp && !large) art - 32.dp else 0.dp)
             .graphicsLayer { translationY = (1f - motion.value) * 80.dp.toPx(); alpha = .65f + motion.value * .35f }
             .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(colors.paper)
-            .padding(horizontal = if (small) 12.dp else 20.dp).padding(bottom = if (compact) 8.dp else 16.dp)) {
-            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 4.dp)
+            .padding(horizontal = if (small) 12.dp else 20.dp).padding(bottom = if (compact) 8.dp else 24.dp)) {
+            Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp, bottom = 8.dp)
                 .size(42.dp,4.dp).background(colors.faint.copy(alpha = .75f), RoundedCornerShape(2.dp)))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -115,12 +115,12 @@ import java.time.ZoneId
                 }
                 val raw = symbol(m.code) + draft.raw.ifBlank { "0" }
                 val size = when { raw.length > 12 -> 27; raw.length > 8 -> 34; raw.length > 6 || compact -> 44; else -> 60 }
-                Row(Modifier.heightIn(min = if (compact) 62.dp else 92.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = if (compact) 62.dp else 97.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(raw, if (large) (size / LocalDensity.current.fontScale).toInt() else size, weight = 600, lines = 1)
                     Box(Modifier.padding(start = 5.dp).width(2.dp).height((size * .88).dp).background(colors.accent))
                 }
                 val day = LocalDate.parse(row.day)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Choice(row.category, 1.55f, true, !refund) { m.panel = Panel.Category }
                     Choice(row.payment, .92f) { m.panel = Panel.Payment }
                     Choice(if (day == m.today) "Today" else day.print("d MMM"), 1.08f) {
@@ -141,7 +141,7 @@ import java.time.ZoneId
                 if (m.error.isNotBlank()) Label(m.error, 14, colors.alert)
             }
             Keypad(m, padHeight)
-            Spacer(Modifier.height(if (compact) 9.dp else 16.dp))
+            Spacer(Modifier.height(if (compact) 9.dp else 18.dp))
             Action(if (amount == null) "Save " + row.kind.name.lowercase() else "Save " + money(amount, m.code),
                 enabled = !invalid && amount != null && !m.busy) { m.commit() }
         }
@@ -151,7 +151,7 @@ import java.time.ZoneId
 @Composable private fun RowScope.Choice(t: String, width: Float, active: Boolean = false, allow: Boolean = true, action: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     val tint = if (active) colors.on else colors.text
-    Row(Modifier.weight(width).heightIn(min = 48.dp).clip(shape).background(if (active) colors.accent else colors.soft)
+    Row(Modifier.weight(width).fillMaxHeight().heightIn(min = 48.dp).clip(shape).background(if (active) colors.accent else colors.soft)
         .border(1.dp, if (active) colors.accent else colors.rule, shape).clickable(enabled = allow, onClick = action)
         .padding(horizontal = 5.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
@@ -166,7 +166,7 @@ import java.time.ZoneId
         }
         Label(t, if (LocalConfiguration.current.screenWidthDp >= 360) 15 else 13, tint, 600,
             Modifier.weight(1f, fill = false), 2)
-        if (allow) Glyph(R.drawable.ic_chevron_down, 15, tint)
+        if (allow && LocalDensity.current.fontScale <= 1.25f) Glyph(R.drawable.ic_chevron_down, 15, tint)
     }
 }
 

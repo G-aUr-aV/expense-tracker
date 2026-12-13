@@ -117,7 +117,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 
 @Composable private fun Feedback(m: JournalModel) {
     val bg = if (colors.night) Color(0xffe2f1dd) else colors.accent
-    Row(Modifier.padding(horizontal = 22.dp, vertical = 8.dp).fillMaxWidth().heightIn(min = 58.dp)
+    Row(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 14.dp).fillMaxWidth().heightIn(min = 60.dp)
         .background(bg, RoundedCornerShape(17.dp)).padding(horizontal = 14.dp)
         .semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -130,7 +130,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
 
 @Composable private fun Dock(m: JournalModel) {
     HorizontalDivider(color = colors.rule)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         listOf(Screen.Today to R.drawable.ic_house, Screen.Review to R.drawable.ic_chart_no_axes_column,
             Screen.Budgets to R.drawable.ic_wallet_minimal).forEach { (screen, icon) ->
@@ -161,7 +161,7 @@ fun LocalDate.print(pattern: String): String = format(DateTimeFormatter.ofPatter
                 if (!editing) RoundIcon(R.drawable.ic_sliders_horizontal, "Settings", Modifier.background(
                     colors.paper.copy(alpha = .78f), RoundedCornerShape(30.dp)).border(1.dp, colors.faint.copy(alpha = .4f), RoundedCornerShape(30.dp))) { m.go(Screen.Settings) }
             }
-            Spacer(Modifier.height(if (compact || big) 3.dp else 15.dp))
+            Spacer(Modifier.height(if (compact || big) 3.dp else 22.dp))
             val value = m.label(total)
             Column(Modifier.clickable(onClickLabel = if (m.hidden) "Show amounts" else "Hide amounts") { m.hidden = !m.hidden }) {
                 Label("Spent today", if (big) 14 else 16, if (colors.night) Color(0xffd2eadc) else colors.text)
