@@ -20,3 +20,21 @@ signing.properties
 **/captures/
 **/.cxx/
 *.grove
+
+# Local review, generated files and signing material
+/local-review/
+*.apks
+/*.zip
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
+*.iml
+*.log
+__pycache__/
+.DS_Store
+*.pfx
+*.pem
+*.key
+signing.env
+keystore.properties
+google-services.json

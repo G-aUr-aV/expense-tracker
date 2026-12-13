@@ -1,0 +1,24 @@
+# Cointrack product brief
+
+Cointrack is for people who log their own purchases. The first job is to record an accurate amount with one hand. The second is to understand where the money went without losing the ability to correct it.
+
+## Everyday entry
+
+After currency setup, Today shows the net amount spent and the day's entries. The last expense category and payment method are visible suggestions. New INR ledgers start with Dining out and UPI. A merchant, note, budget or account is optional.
+
+| Starting point | Record ₹240 with correct suggestions | Taps inside the app |
+| --- | --- | ---: |
+| Today | + → 2 → 4 → 0 → Save | 5 |
+| Open on keypad | 2 → 4 → 0 → Save | 4 |
+| Exact repeat on Today | Repeat → Save | 2 |
+
+These counts describe paths after setup. They exclude opening Android, changing suggestions and adding details. Repeat always opens a draft. Save offers Undo. Hold Backspace to clear an amount.
+
+## Boundaries
+
+- Each local ledger has one currency. Amounts use integer minor units. Expenses increase spending, refunds reduce spending on their own date and income is separate.
+- Refunds belong to a purchase. Their sum cannot exceed its price. A future limit change preserves earlier months.
+- Review groups entries by category or merchant. Users can open a group, correct a purchase and return. Settings offers encrypted backup, a restore preview and an unencrypted monthly Excel export.
+- No bank connection, account, server, automatic Drive sync or original Cointrack backup importer is included. Keep existing installations and old backups.
+
+See the [design](DESIGN.md), [privacy model](docs/privacy.md) and [product history](docs/Changelog.md).

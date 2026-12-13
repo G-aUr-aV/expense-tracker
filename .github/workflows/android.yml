@@ -3,7 +3,6 @@ name: Android checks
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "README.md"]
   pull_request:
   workflow_dispatch:
 
@@ -15,7 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -31,26 +30,14 @@ jobs:
       - name: Install Android SDK packages
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Test APK policy
+        run: python3 -m unittest discover -s tools -p 'test_*.py'
       - name: Verify entries, backups and native UI
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-        run: ./gradlew --no-daemon --continue testDebugUnitTest lintDebug assembleDebug
-      - name: Allow the runner to use KVM
-        if: ${{ !cancelled() && hashFiles('app/build/outputs/apk/debug/*.apk') != '' }}
-        run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
-      - name: Check launch, purchase, cold restart and undo
-        if: ${{ !cancelled() && hashFiles('app/build/outputs/apk/debug/*.apk') != '' }}
-        uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
-        with:
-          api-level: 35
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          ram-size: 2048M
-          heap-size: 512M
-          emulator-options: -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -camera-back none
-          disable-animations: false
-          script: python3 tools/device_smoke.py
+        run: ./gradlew --no-daemon --continue testDebugUnitTest lintDebug assembleRelease bundleRelease
+      - name: Inspect a disposable signed release APK
+        run: python3 tools/verify_apk.py --test-sign app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
@@ -59,3 +46,71 @@ jobs:
           path: |
             app/build/reports/grove
             app/build/test-results/testDebugUnitTest
+
+  device:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36, "37.0"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify Gradle Wrapper
+        run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Check out the first Grove build for an update test
+        if: matrix.api == 36
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: 626046a7c16b6cddff03e3d976ee84592d6f51ef
+          path: previous
+          persist-credentials: false
+      - name: Build apps with the same disposable debug key
+        run: |
+          if [ -d previous ]; then ./gradlew -p previous :app:assembleDebug; fi
+          ./gradlew :app:assembleDebug
+      - name: Allow the runner to use KVM
+        run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+      - name: Check launch, purchase, cold restart and undo
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-options: >-
+            -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -camera-back none
+            ${{ matrix.api == '37.0' && '-feature GLDirectMem,HasSharedSlotsHostMemoryAllocator' || '' }}
+          disable-animations: false
+          script: python3 tools/device_smoke.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: grove-device-${{ matrix.api }}
+          retention-days: 5
+          path: app/build/reports/grove/device
+
+  # One required check for every PR, including documentation-only changes.
+  verify:
+    if: always()
+    needs: [build, device]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require build and all emulator checks
+        env:
+          BUILD: ${{ needs.build.result }}
+          DEVICE: ${{ needs.device.result }}
+        run: test "$BUILD" = success && test "$DEVICE" = success

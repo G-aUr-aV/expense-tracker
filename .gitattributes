@@ -1,1 +1,8 @@
-gradlew.bat text eol=crlf
+* text=auto
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+*.sh text eol=lf
+*.jar binary
+*.webp binary
+*.png binary
+*.ttf binary
