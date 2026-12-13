@@ -7,6 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 package = "dev.gaurav.cointrack"
+apk = "app/build/outputs/apk/debug/app-debug.apk"
 folder = Path("app/build/reports/grove/device")
 folder.mkdir(parents=True, exist_ok=True)
 
@@ -57,7 +58,8 @@ def smoke():
     shell("wm", "size", "780x1688")
     shell("wm", "density", "320")
     shell("cmd", "uimode", "night", "no")
-    adb("install", "app/build/outputs/apk/debug/app-debug.apk")
+    upgrade = shell("getprop", "ro.build.version.sdk") == "36"
+    adb("install", "previous/" + apk if upgrade else apk)
     start()
     nodes("Get started")
     capture("welcome")
@@ -70,12 +72,15 @@ def smoke():
     nodes("−₹240")
     capture("saved")
     shell("am", "force-stop", package)
+    if upgrade:
+        adb("install", "-r", apk)
     start()
     nodes("−₹240")
     capture("reopened")
     tap("Repeat Dining out")
     tap("Save ₹240")
-    tap("Undo")
+    repeated = nodes("₹480")
+    shell("input", "tap", *repeated["Undo"])
     nodes("₹240")
     tap("Review")
     nodes("Entries")

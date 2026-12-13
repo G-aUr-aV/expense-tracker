@@ -1,12 +1,20 @@
 # Cointrack · Grove
 
-An offline Android expense tracker. Open the keypad, type an amount and save. Cointrack keeps the last expense category and payment method visible so both are easy to change.
+<img src="docs/screenshots/icon.svg" alt="Cointrack forest and moon icon" width="72" height="72" />
+
+[![Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml/badge.svg?branch=main&event=push)](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
+[![CodeQL](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/codeql.yml)
+
+Cointrack is an offline expense tracker for Android 8.0 and newer. Open the keypad, type an amount and save. Cointrack keeps the last expense category and payment method visible so both are easy to change.
 
 <p>
-  <img src="docs/grove/verified/start.png" width="30%" alt="Today in Night mode with ₹380 spent and a pinned lunch" />
-  <img src="docs/grove/verified/entry.png" width="30%" alt="Keypad ready to save ₹240 for Dining out via UPI" />
-  <img src="docs/grove/verified/day-saved.png" width="30%" alt="Daylight on Android 15 after recording the first expense in an empty ledger" />
+  <img src="docs/grove/verified/start.png" width="23%" alt="Today in Night mode with ₹380 spent and a pinned lunch" />
+  <img src="docs/grove/verified/entry.png" width="23%" alt="Keypad ready to save ₹240 for Dining out via UPI" />
+  <img src="docs/grove/verified/day-saved.png" width="23%" alt="Daylight on Android 15 after recording the first expense in an empty ledger" />
+  <img src="docs/grove/verified/adjusted.png" width="23%" alt="A refund leaves ₹20 in the Dining out budget" />
 </p>
+
+The screenshots show synthetic purchases from Android emulator and Compose tests. **0.1.0 is a development build.** [Build and install it locally](#build-and-check).
 
 [Full design in Figma](https://www.figma.com/design/xh4NjfCkaPDxqZunPN3gI1?node-id=5-2) · [Compare Grove with Android](docs/grove/compare.html) · [Verification notes](docs/grove.md) · [Original APK findings](docs/baseline.md) · [Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
 
@@ -24,15 +32,16 @@ Choose a currency or restore a Grove backup. Currency is fixed for the ledger. W
 
 ## Build and check
 
-Use JDK 21 with Android SDK 36 and Build Tools 36.0.0. The app supports Android 8.0 and newer. The Gradle wrapper is included.
+Use JDK 21, Python 3.10+, Android SDK 36 and Build Tools 36.0.0. See [development and sideloading](docs/development.md) for SDK setup, signed APK verification and update precautions. The Gradle wrapper is included.
 
 ```sh
+python3 -m unittest discover -s tools -p 'test_*.py'
 ./gradlew assembleDebug testDebugUnitTest lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n dev.gaurav.cointrack/.MainActivity
 ```
 
-The app uses Kotlin, Jetpack Compose, Room and integer amounts in the currency’s minor unit. The local unit tests cover amounts, refunds, budget history, reporting, encrypted backups and Excel files. Native graphics tests run under Robolectric on x86-64 Linux. The build skips that class on ARM Linux because the native library is unavailable there. The CI workflow also runs a first-purchase and cold-start check on a disposable Android 15 emulator.
+The app uses Kotlin, Jetpack Compose, Room and integer amounts in the currency’s minor unit. The local unit tests cover amounts, refunds, budget history, reporting, encrypted backups and Excel files. Native graphics tests run under Robolectric on x86-64 Linux. The build skips that class on ARM Linux because the native library is unavailable there. CI exercises purchases, cold starts, updates and Undo on disposable Android emulators across APIs 35, 36 and 37.
 
 ## Data and compatibility
 
@@ -45,3 +54,15 @@ The backup format uses a versioned header and random per-file salt and nonce. It
 ## Design references
 
 Open [the 40-screen atlas](docs/grove/index.html) or the [side-by-side comparison](docs/grove/compare.html) in a browser from a local checkout. Switch between Today, Entry and Saved to inspect the selected design beside the Compose rendering. The [original three-way comparison](docs/preview/index.html) is interactive with fictional data. [Design notes](docs/design.md) explain the research and assumptions. DM Sans, DM Serif Text and Lucide licenses are bundled in [app assets](app/src/main/assets/licenses). The two landscapes were generated for this project.
+
+## Project resources
+
+| Path | Purpose |
+| --- | --- |
+| [app/src/main](app/src/main) | Compose screens, Room storage, backups and export |
+| [app/src/test](app/src/test) · [schemas](app/schemas) | Unit and UI tests, versioned Room schemas |
+| [tools](tools) · [workflows](.github/workflows) | APK policy, emulator checks and automation |
+
+[Product](PRODUCT.md) · [Design](DESIGN.md) · [Privacy and permissions](docs/privacy.md) · [Changelog](docs/Changelog.md) · [Contributing](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md)
+
+Cointrack is distributed under the [MIT license](LICENSE). Third-party fonts and icons retain their bundled licenses.
