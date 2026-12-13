@@ -44,10 +44,18 @@ internal class GoogleSheet(private val api: GoogleRequest, file: Remote) {
         if (expected is Number && actual is Number) expected.toDouble() == actual.toDouble() else expected == actual
     }
 
-    fun mirror(book: MonthlyBook) {
+    fun mirror(book: MonthlyBook, previouslySynced: Boolean) {
         val tabs = api.get("$url?fields=sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))").getJSONArray("sheets")
         val props = (0 until tabs.length()).map { tabs.getJSONObject(it).getJSONObject("properties") }
         val fresh = props.size == 1 && props.single().getString("title") !in book.tabs.map { it.title }
+        if (fresh) {
+            // An unfinished creation may leave a blank tab. Never repurpose a user's remaining tab.
+            if (previouslySynced) throw SheetLayoutChanged()
+            val title=props.single().getString("title").replace("'","''")
+            val range="'$title'".query().replace("+","%20")
+            val cells=api.get("$url/values/$range?valueRenderOption=FORMULA").optJSONArray("values")
+            if (cells!=null && cells.length()>0) throw SheetLayoutChanged()
+        }
         if (!fresh && book.tabs.any { tab -> props.none { it.getString("title") == tab.title } }) throw SheetLayoutChanged()
         val previous = if (fresh) JSONArray() else
             api.get("$url/values/Transactions!A1:Q?valueRenderOption=UNFORMATTED_VALUE").optJSONArray("values") ?: JSONArray()

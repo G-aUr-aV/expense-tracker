@@ -63,6 +63,26 @@ class CloudTest {
         assertEquals(2,fake.book("2026-12").size)
     }
 
+    @Test fun protectRepurposedSheetsAndCopies() {
+        sync.run(data,day)
+        val before=fake.writes
+        val managed=fake.files.getValue("sheet-2026-12")
+        managed.put("version","999")
+        fake.titles=listOf("Personal notes")
+        assertThrows(SheetLayoutChanged::class.java) { sync.run(data,day) }
+        assertEquals(before,fake.writes)
+        val file=Remote("sheet-2026-12","sheet-2026-12",SHEET,"999")
+        assertThrows(SheetLayoutChanged::class.java) {
+            GoogleSheet(fake,file).mirror(MonthlyBooks(data).render("2026-12"),previouslySynced=false)
+        }
+        assertEquals(before,fake.writes)
+        val copies=listOf(file,file.copy(id="other"))
+        assertEquals(file,copies.selectSlot(file.slot,file.id))
+        assertThrows(AmbiguousDriveFiles::class.java) { copies.selectSlot(file.slot,null) }
+        assertThrows(AmbiguousDriveFiles::class.java) { copies.selectSlot(file.slot,"missing") }
+        assertNull(copies.selectSlot("missing",null))
+    }
+
     @Test fun largeBackupsUseAcknowledgedChunkOffsets() {
         val data = ByteArray(5_550_257) { (it % 127).toByte() }
         var sent = 0
@@ -96,6 +116,10 @@ class CloudTest {
         val bytes = fake.bytes.getValue("backup-7")
         assertFalse(bytes.decodeToString().contains("Coffee"))
         assertEquals(data,Archive.read(bytes.inputStream(),password.toCharArray()))
+        cloud.run(data,day)
+        assertArrayEquals(bytes,fake.bytes.getValue("backup-7"))
+        cloud.run(data,day.plusDays(7))
+        assertFalse(bytes.contentEquals(fake.bytes.getValue("backup-7")))
         cloud.run(data.copy(entries=emptyList()),day.plusDays(7))
         assertEquals(2,fake.files.size)
         assertTrue(Archive.read(fake.bytes.getValue("backup-7").inputStream(),password.toCharArray()).entries.isEmpty())
@@ -178,6 +202,7 @@ class CloudTest {
         val books = mutableMapOf<String,MutableList<List<Any>>>()
         val bytes = mutableMapOf<String,ByteArray>()
         val lastJournalWrites = mutableListOf<Int>()
+        var titles: List<String>? = null
         var dropResponse = false
         var writes = 0
         private val saved = mutableMapOf<String,String>()
@@ -216,7 +241,7 @@ class CloudTest {
             val rows = books.getOrPut(month) { mutableListOf() }
             if ("values/" in url) return obj("values" to JSONArray(rows.map { JSONArray(it) }))
             if (method == "GET") {
-                val names = if (rows.isEmpty()) listOf("Sheet1") else listOf("Overview","Transactions","Budget","Accounts")
+                val names = titles ?: if (rows.isEmpty()) listOf("Sheet1") else listOf("Overview","Transactions","Budget","Accounts")
                 return obj("sheets" to JSONArray(names.mapIndexed { i,title ->
                     obj("properties" to obj("title" to title,"sheetId" to i,
                         "gridProperties" to obj("rowCount" to 1000,"columnCount" to 26)))
