@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
@@ -95,10 +96,11 @@ private fun ScenePicker(selected: Edition, choose: (Edition) -> Unit) {
                 Column(Modifier.width(width).clip(MaterialTheme.shapes.medium)
                     .selectable(on, role = Role.RadioButton) { choose(edition) }.padding(vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(64.dp)
-                        .then(if (on) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier)) {
-                        Scene(Modifier.fillMaxSize().padding(5.dp).clip(CircleShape), p, thumbnail = true)
-                        if (on) ThemeCheck(colors, Modifier.align(Alignment.BottomEnd))
+                    Box(Modifier.size(64.dp)) {
+                        // The ring belongs to the picture so it cannot paint over the selection badge.
+                        val ring = if (on) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier
+                        Scene(Modifier.fillMaxSize().then(ring).padding(5.dp).clip(CircleShape), p, thumbnail = true)
+                        if (on) ThemeCheck(colors, Modifier.align(Alignment.BottomEnd).testTag("selected-scene"))
                     }
                     Label(edition.label, 13, if (on) colors.accent else colors.text, if (on) 700 else 500, center = true)
                 }

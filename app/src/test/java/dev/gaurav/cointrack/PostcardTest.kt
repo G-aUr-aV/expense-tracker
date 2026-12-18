@@ -1,5 +1,7 @@
 package dev.gaurav.cointrack
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.*
 import androidx.room.Room
 import org.junit.Assert.*
@@ -92,6 +94,26 @@ class PostcardTest : NativeFlow() {
         ui.activityRule.scenario.recreate()
         waitGallery(final, true)
         ui.onNodeWithText("Reduce motion").assertIsOn()
+    }
+
+    @Test fun thumbnailRingLeavesTheCheckmarkVisible() {
+        await("Get started")
+        for (edition in listOf(Edition.COAST, Edition.CHRISTMAS)) {
+            tap(edition.label)
+            waitGallery(edition, true)
+            val badge = ui.onNodeWithTag("selected-scene", useUnmergedTree = true).fetchSemanticsNode()
+            val center = badge.boundsInWindow.center
+            val accent = model.appearance.palette(systemDark()).accent.luminance()
+            val bitmap = render()
+            // The ring can overlap the tick's rising arm. Check its length in this mdpi fixture.
+            val visible = (1..6).count { x ->
+                (-6..2).any { y ->
+                    val ink = Color(bitmap.getPixel(center.x.toInt() + x, center.y.toInt() + y)).luminance()
+                    (maxOf(ink, accent) + .05f) / (minOf(ink, accent) + .05f) >= 3f
+                }
+            }
+            assertTrue("$edition only $visible columns of the checkmark are visible", visible >= 4)
+        }
     }
 
     @Test fun chooseSceneBeforeCreatingLedgerAndHideWhileUndoIsAvailable() {
