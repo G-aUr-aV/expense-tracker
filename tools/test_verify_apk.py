@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 from verify_apk import A, validate_manifest
 
 FIXTURE = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.gaurav.cointrack" android:versionCode="5" android:versionName="0.5.0">
+    package="dev.gaurav.cointrack" android:versionCode="6" android:versionName="1.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <permission android:name="dev.gaurav.cointrack.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         android:protectionLevel="signature"/>

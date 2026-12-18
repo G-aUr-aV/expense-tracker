@@ -36,6 +36,8 @@ jobs:
         env:
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: ./gradlew --no-daemon --continue testDebugUnitTest lintDebug assembleRelease bundleRelease
+      - name: Assemble the offline theme comparison
+        run: python3 tools/preview.py
       - name: Inspect a disposable signed release APK
         run: python3 tools/verify_apk.py --test-sign app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -45,6 +47,7 @@ jobs:
           retention-days: 5
           path: |
             app/build/reports/grove
+            local-review/Cointrack-*-preview.html
             app/build/test-results/testDebugUnitTest
 
   device:

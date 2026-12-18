@@ -111,8 +111,8 @@ private fun JournalModel.fileAction(uri: Uri?, restore: Boolean = false, export:
                 }
                 Action("Replace ledger", R.drawable.ic_upload, enabled = !m.busy) {
                     m.change({
-                        m.files.clear(); m.draft = null; m.filter = ""; m.search = ""; m.searching = false
-                        m.hidden = data.prefs.hide; m.go(Screen.Today); m.tell("Backup restored")
+                        m.files.clear(); m.draft = null; m.resetReport()
+                        m.browse(m.today); m.hidden = data.prefs.hide; m.go(Screen.Today); m.tell("Backup restored")
                     }) { replaceWith(data) }
                 }
                 Action("Cancel", R.drawable.ic_x, false) { m.back() }

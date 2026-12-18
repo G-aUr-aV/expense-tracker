@@ -6,6 +6,49 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 class ReportTest {
+    @Test fun calendarHonorsMonthBoundariesAndRetainsZeroNetDays() {
+        val row = Entry(day = "2024-02-29", amount = 100, category = "Groceries", payment = "UPI")
+        val offset = row.copy(id = "return", kind = Kind.Refund, parent = row.id)
+        val rows = listOf(row, offset, row.copy(day = "2024-03-29"), row.copy(day = "2024-02-13", kind = Kind.Income))
+        val feb = rows.spendingCalendar(YearMonth.of(2024, 2))
+        assertEquals(29, feb.days.size)
+        assertEquals(3, feb.leadingSpaces)
+        assertTrue(feb.weeks().all { it.size == 7 })
+        assertEquals(feb.days, feb.weeks().flatten().filterNotNull())
+        assertEquals(listOf(row, offset), feb.days.last().entries)
+        assertEquals(0L, feb.days.last().spending)
+        assertEquals(0L, feb.days[12].spending)
+        assertEquals(1L, feb.peak)
+        val march = rows.spendingCalendar(YearMonth.of(2024, 3))
+        assertEquals(100L, march.peak)
+        assertEquals(100L, march.days.sumOf { it.spending })
+    }
+
+    @Test fun recapSeparatesGrossFromRefundsAndExcludesTransfers() {
+        val row = Entry(day = "2026-12-12", amount = 12345, category = "Coffee", merchant = "Blue Tokai", payment = "UPI")
+        val recap = MonthlyRecap(listOf(
+            row, row.copy(id = "again", day = "2026-12-19"),
+            row.copy(id = "refund", kind = Kind.Refund, amount = 1234, parent = row.id),
+            row.copy(id = "move", kind = Kind.Transfer, amount = 100000),
+            row.copy(id = "wages", kind = Kind.Income, amount = 51000)
+        ))
+        assertEquals(2, recap.purchaseCount)
+        assertEquals(24690L, recap.gross)
+        assertEquals(23456L, recap.net)
+        assertEquals(1234L, recap.refunds)
+        assertEquals(51000L, recap.income)
+        assertEquals(2, recap.dayCount)
+        assertEquals(2, recap.weekdays[5])
+        assertEquals(2, recap.merchants.single().count)
+        assertEquals("Coffee", recap.categories.single().name)
+        assertEquals("2026-12-12", recap.peak!!.date.toString())
+        assertNull(MonthlyRecap(emptyList()).peak)
+        val refundOnly = MonthlyRecap(listOf(row.copy(kind = Kind.Refund, parent = "previous")))
+        assertEquals(-12345L, refundOnly.net)
+        assertEquals(0L, refundOnly.gross)
+        assertTrue(refundOnly.categories.isEmpty())
+    }
+
     @Test fun reportsAndBudgetsShareNetSpending() {
         val food = Entry(amount = 24000,day = "2026-12-13",category = "Dining out",merchant = "Cafe",payment = "UPI")
         val refund = food.copy(id="r",amount = 4000,day="2026-12-14",kind=Kind.Refund,parent=food.id)
@@ -17,10 +60,27 @@ class ReportTest {
         val rows = book.period(month)
         assertEquals(3,rows.size)
         assertEquals(2,book.period(month,"cAfE").size)
-        assertEquals(20000L,rows.breakdown(1).single().spent)
-        assertEquals(20000L,rows.breakdown(2).single().spent)
+        assertEquals(20000L,rows.breakdown(ReportGroup.Categories).single().spent)
+        assertEquals(20000L,rows.breakdown(ReportGroup.Merchants).single().spent)
         assertEquals(10000L,book.allocations(month).single().remainder)
         assertEquals(-4000L,rows.dailySpending(month,LocalDate.of(2026,12,14)).last())
+    }
+
+    @Test fun yearTotalsSeparateEmptyAndZeroAndUseRefundDate() {
+        val purchase = Entry(day = "2025-12-04", amount = 1000, category = "Coffee", payment = "Cash")
+        val refund = purchase.copy(id = "refund", day = "2026-01-05", kind = Kind.Refund, parent = purchase.id)
+        val other = purchase.copy(id = "other", day = "2026-02-08", amount = 900)
+        val rows = listOf(purchase, refund, other, other.copy(id = "back", kind = Kind.Refund, parent = other.id),
+            other.copy(id = "income", kind = Kind.Income), other.copy(id = "transfer", kind = Kind.Transfer))
+        val year = YearSpending(rows, 2026)
+        assertEquals(12, year.months.size)
+        assertEquals(-1000L, year.net)
+        assertEquals(1000L, year.peak)
+        assertEquals(-1000L, year[YearMonth.of(2026, 1)])
+        assertEquals(0L, year[YearMonth.of(2026, 2)])
+        assertNull(year[YearMonth.of(2026, 3)])
+        assertEquals(1000L, YearSpending(rows, 2025).net)
+        assertEquals(1L, YearSpending(rows, 2027).peak)
     }
 
     @Test fun budgetExcludesTheEditedRowAndUsesTheDraftMonth() {

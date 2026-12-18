@@ -4,7 +4,6 @@ import android.accounts.Account
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.content.Context
-import androidx.room.Room
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -66,7 +65,7 @@ class CloudJob : JobService() {
                 context.ensureActive()
                 if (store.plan() != plan) throw CancellationException()
             }
-            val database = Room.databaseBuilder(applicationContext,Accounts::class.java,"cointrack.db").build()
+            val database = openLedger()
             val book = try {
                 database.runInTransaction(Callable { database.dao().snapshot() })
             } finally { database.close() }

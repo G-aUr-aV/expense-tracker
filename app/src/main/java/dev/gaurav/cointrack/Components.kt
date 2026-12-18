@@ -10,55 +10,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 
-private val sans = FontFamily(Font(R.font.dm_regular), Font(R.font.dm_medium, FontWeight.Medium),
-    Font(R.font.dm_semibold, FontWeight.SemiBold), Font(R.font.dm_bold, FontWeight.Bold))
-
-class Palette(val night: Boolean) {
-    val paper = Color(if (night) 0xff101117 else 0xfff7f7f4)
-    val text = Color(if (night) 0xfff7f7fb else 0xff181b23)
-    val accent = Color(if (night) 0xff8de5cd else 0xff09614f)
-    val on = Color(if (night) 0xff072921 else 0xffffffff)
-    val faint = Color(if (night) 0xffacafbf else 0xff555e69)
-    val rule = Color(if (night) 0xff30323d else 0xffe2e4e6)
-    val surface = Color(if (night) 0xff1c1f29 else 0xffffffff)
-    val soft = Color(if (night) 0xff233838 else 0xffd9f2e9)
-    val alert = Color(if (night) 0xffffb79f else 0xff9d3221)
+@Composable fun Label(value: String, size: Int = 16, color: Color = colors.text, weight: Int = 500,
+                      modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE, center: Boolean = false) {
+    Text(value, modifier, color = color, style = typeStyle(size, weight),
+        maxLines = lines, overflow = TextOverflow.Ellipsis,
+        textAlign = if (center) TextAlign.Center else TextAlign.Start)
 }
-private val LocalPalette = staticCompositionLocalOf { Palette(true) }
-val colors: Palette @Composable get() = LocalPalette.current
 
-@Composable fun GroveTheme(night: Boolean, content: @Composable () -> Unit) {
-    val p = remember(night) { Palette(night) }
-    val base = if (night) darkColorScheme() else lightColorScheme()
-    CompositionLocalProvider(LocalPalette provides p, LocalContentColor provides p.text) {
-        MaterialTheme(colorScheme = base.copy(primary = p.accent, onPrimary = p.on, background = p.paper,
-            onBackground = p.text, surface = p.paper, onSurface = p.text, surfaceVariant = p.surface,
-            onSurfaceVariant = p.faint, outline = p.rule, error = p.alert), content = content)
+/** Keep short control names intact inside a fixed cell, even with 200% system type. */
+@Composable internal fun FittedLabel(value: String, size: Int, tint: Color, weight: Int, widthInEm: Float) {
+    BoxWithConstraints {
+        val limit = with(LocalDensity.current) { (maxWidth / widthInEm).toSp().value.toInt() }
+        Label(value, minOf(size, limit.coerceAtLeast(8)), tint, weight, lines = 1, center = true)
     }
 }
 
-@Composable fun Label(value: String, size: Int = 16, color: Color = colors.text, weight: Int = 500,
-                      modifier: Modifier = Modifier, lines: Int = Int.MAX_VALUE, center: Boolean = false) {
-    Text(value, modifier, color = color, fontFamily = sans, fontWeight = FontWeight(weight), fontSize = size.sp,
-        letterSpacing = (if (size >= 42) -1.9 else if (size >= 18) -.45 else -.15).sp,
-        lineHeight = (size * 1.24).sp, maxLines = lines, overflow = TextOverflow.Ellipsis,
-        textAlign = if (center) TextAlign.Center else TextAlign.Start)
-}
 @Composable fun Heading(value: String, size: Int = 30, modifier: Modifier = Modifier) {
-    Text(value, modifier, color = colors.text, fontFamily = sans, fontWeight = FontWeight.Bold, fontSize = size.sp,
-        lineHeight = (size * 1.18).sp, letterSpacing = (if (size >= 30) -1.15 else -.5).sp)
+    Text(value, modifier, color = colors.text, style = typeStyle(size, 700))
 }
+
+@Composable
+internal fun AmountTitle(value: String, preferred: Int, modifier: Modifier = Modifier, color: Color = colors.text) {
+    BoxWithConstraints(modifier) {
+        val scale = LocalDensity.current.fontScale
+        val safe = maxWidth.value / (value.length.coerceAtLeast(1) * .64f * scale)
+        val size = minOf(preferred, safe.toInt()).coerceAtLeast(14)
+        Label(value, size, color, weight = 700)
+    }
+}
+
 @Composable fun Glyph(id: Int, size: Int = 22, tint: Color = colors.text, description: String? = null) {
     Icon(painterResource(id), description, Modifier.size(size.dp), tint)
 }
@@ -70,7 +61,7 @@ val colors: Palette @Composable get() = LocalPalette.current
                        enabled: Boolean = true, action: () -> Unit) {
     val bg = if (primary) colors.accent else colors.soft
     val fg = if (primary) colors.on else colors.accent
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(Modifier.fillMaxWidth().heightIn(min = if (primary) 58.dp else 52.dp)
         .clip(shape).background(if (enabled) bg else colors.soft)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = action)
@@ -85,14 +76,17 @@ val colors: Palette @Composable get() = LocalPalette.current
 @Composable fun CardGroup(content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(21.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(colors.surface)
-        .border(1.dp, colors.rule, shape).padding(horizontal = 16.dp, vertical = 8.dp), content = content)
+        .padding(horizontal = 16.dp, vertical = 8.dp), content = content)
 }
 
 @Composable fun Option(id: Int, text: String, sub: String = "", checked: Boolean? = null,
+                       tint: Color = if (id == R.drawable.ic_trash2) colors.alert else colors.accent,
                        action: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = if (checked == null) Role.Button else Role.Switch,onClick = action).padding(vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+        .semantics { if (checked != null) toggleableState = ToggleableState(checked) }
+        .clickable(role = if (checked == null) Role.Button else Role.Switch,onClick = action).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Glyph(id, 21, colors.accent)
+        Symbol(id, tint, 38)
         Column(Modifier.weight(1f)) {
             Label(text, weight = 600)
             if (sub.isNotEmpty()) Label(sub, 14, colors.faint)
@@ -123,34 +117,45 @@ val colors: Palette @Composable get() = LocalPalette.current
     }
 }
 
-fun categoryArt(category: String) = when (category) {
-        "Dining out" -> R.drawable.ic_utensils to 0xffffd2a3
-        "Transport" -> R.drawable.ic_train_front to 0xffc7deff
-        "Groceries" -> R.drawable.ic_shopping_basket to 0xffc6eacf
-        "Coffee" -> R.drawable.ic_coffee to 0xffedcbea
-        "Shopping" -> R.drawable.ic_shopping_bag to 0xffeed1f7
-        "Bills" -> R.drawable.ic_lightbulb to 0xffffdfa2
-        "Health" -> R.drawable.ic_heart_pulse to 0xffffcdc5
-        "Leisure" -> R.drawable.ic_clapperboard to 0xffd2ccff
-        "Other" -> R.drawable.ic_circle_ellipsis to 0xffdbdfcf
-        in incomes -> R.drawable.ic_briefcase_business to 0xffc6eacf
-        else -> R.drawable.ic_tags to 0xfffae2ab
-    }
-@Composable fun Badge(category: String) {
-    val (id,color)=categoryArt(category)
-    Box(Modifier.size(42.dp).background(Color(color), RoundedCornerShape(21.dp)), contentAlignment = Alignment.Center) {
-        Glyph(id, 22, Color(0xff19342a))
+@Composable
+fun Symbol(id: Int, tint: Color, size: Int = 44) {
+    Box(Modifier.size(size.dp).background(colors.tint(tint), RoundedCornerShape((size * .35f).dp)),
+        contentAlignment = Alignment.Center) {
+        Glyph(id, if (size < 40) 20 else 22, tint)
     }
 }
+
+fun Palette.categoryArt(category: String) = when (category) {
+    "Dining out" -> R.drawable.ic_utensils to warm
+    "Transport" -> R.drawable.ic_train_front to secondary
+    "Groceries" -> R.drawable.ic_shopping_basket to positive
+    "Coffee" -> R.drawable.ic_coffee to rose
+    "Shopping" -> R.drawable.ic_shopping_bag to secondary
+    "Bills" -> R.drawable.ic_lightbulb to accent
+    "Health" -> R.drawable.ic_heart_pulse to rose
+    "Leisure" -> R.drawable.ic_clapperboard to accent
+    "Other" -> R.drawable.ic_circle_ellipsis to faint
+    in incomes -> R.drawable.ic_briefcase_business to positive
+    else -> R.drawable.ic_tags to secondary
+}
+
+@Composable fun Badge(category: String, size: Int = 44) {
+    val (icon, tint) = colors.categoryArt(category)
+    Symbol(icon, tint, size)
+}
+
 @Composable fun RecordRow(category: String, title: String, detail: String, amount: String, credit: Boolean, action: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = action).padding(vertical = 8.dp),
+    val enlarged = LocalDensity.current.fontScale > 1.35f
+    val color = if (credit) colors.positive else colors.text
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.Button, onClick = action).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
-        MerchantIcon(title,category)
+        MerchantIcon(title, category)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Label(title, 17, weight = 600, lines = 2)
             Label(detail, 13, colors.faint)
+            if (enlarged || amount.length > 14) Label(amount, 17, color, 600)
         }
-        Label(amount, if (amount.length > 10) 15 else 18, if (credit) colors.accent else colors.text, 600,
+        if (!enlarged && amount.length <= 14) Label(amount, if (amount.length > 10) 15 else 18, color, 600,
             modifier = Modifier.widthIn(max = 156.dp))
     }
 }
@@ -171,7 +176,7 @@ fun categoryArt(category: String) = when (category) {
 }
 
 @Composable fun Pill(text: String, active: Boolean, action: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     Box(Modifier.heightIn(min=48.dp).clip(shape).background(if (active) colors.accent else colors.soft)
         .semantics { selected = active; role = Role.Button }.clickable(onClick=action)
         .padding(horizontal=15.dp,vertical=8.dp),contentAlignment=Alignment.Center) {

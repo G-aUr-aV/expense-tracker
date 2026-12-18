@@ -35,7 +35,7 @@ fun Payment.icon() = when (method) {
             },label="Selected payment") { value ->
                 val s = book.source(value.sourceId)
                 if (s != null) SourceIcon(s.productDetails(),s.type!=SourceType.Bank,48)
-                else Box(Modifier.size(44.dp),contentAlignment=Alignment.Center) { Glyph(value.icon(),22,colors.accent) }
+                else Symbol(value.icon(), colors.positive)
             }
             Column(Modifier.weight(1f)) {
                 val verb = if (d.row.kind==Kind.Income) "Received via" else "Paid with"

@@ -12,14 +12,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
-@Composable fun MerchantIcon(name: String, category: String, size: Int = 42) {
+@Composable fun MerchantIcon(name: String, category: String, size: Int = 44) {
     val merchant = merchantBrand(name)
-    if (merchant == null) return Badge(category)
+    if (merchant == null) return Badge(category, size)
     Box(Modifier.size(size.dp)) {
         Image(painterResource(merchant.logo),null,Modifier.fillMaxSize().clip(CircleShape))
         if (merchant.name == "Amazon Now") {
-            Box(Modifier.align(Alignment.BottomEnd).background(Color(0xff143d48),CircleShape).padding(3.dp)) {
-                Glyph(R.drawable.ic_zap,12,Color(0xfffbd776))
+            Box(Modifier.align(Alignment.BottomEnd).background(colors.on,CircleShape).padding(3.dp)) {
+                Glyph(R.drawable.ic_zap,12,colors.accent)
             }
         }
     }
@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
             }
         } else if (product in banks) {
             Image(painterResource(product.image),null,Modifier.size(h).clip(CircleShape)
-                .background(Color.White).border(1.dp,Color(0x16000000),CircleShape)
+                .background(Color.White).border(1.dp,colors.rule,CircleShape)
                 .padding(when(product.key) { "hdfc" -> 5.dp; "axis" -> 6.dp; else -> 2.dp }))
         } else {
             Image(painterResource(product.image),null,Modifier.fillMaxSize().clip(RoundedCornerShape((size*.1f).dp))

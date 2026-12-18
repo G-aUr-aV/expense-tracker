@@ -7,13 +7,14 @@ import android.app.job.*
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import androidx.compose.ui.graphics.toArgb
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
-import androidx.room.Room
 import kotlinx.coroutines.*
 import java.time.LocalDate
 import java.time.LocalTime
@@ -59,19 +60,21 @@ class ReminderJob : JobService() {
                 val today = LocalDate.now()
                 val notified = getSharedPreferences("alerts",MODE_PRIVATE)
                 if (LocalTime.now().hour in 8..20 && notified.getString("last",null) != today.toString()) {
-                    val count = withContext(Dispatchers.IO) {
-                        val database = Room.databaseBuilder(applicationContext,Accounts::class.java,"cointrack.db").build()
+                    val appearance = withContext(Dispatchers.IO) {
+                        val database = openLedger()
                         try {
                             val book = database.dao().snapshot()
-                            if (book.prefs.reminders) book.dueSoon(today) else 0
+                            if (book.prefs.reminders && book.dueSoon(today) > 0) book.prefs.appearance() else null
                         } finally { database.close() }
                     }
-                    if (count > 0 && (Build.VERSION.SDK_INT < 33 ||
+                    if (appearance != null && (Build.VERSION.SDK_INT < 33 ||
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
                         val open = PendingIntent.getActivity(this@ReminderJob,0,
                             Intent(this@ReminderJob,MainActivity::class.java).setAction(OPEN_PLANS),
                             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
                         val notification = Notification.Builder(this@ReminderJob,CHANNEL)
+                            .setColor(appearance.palette(night).accent.toArgb())
                             .setSmallIcon(R.drawable.ic_calendar_days).setContentTitle("Upcoming payments")
                             .setContentText("Review your card bills and renewals in Cointrack.")
                             .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build()

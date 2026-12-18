@@ -10,9 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.*
 
-@Composable fun Settings(m: JournalModel) {
+@Composable fun Settings(m: JournalModel, scroll: ScrollState) {
     val p = m.prefs
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (m.screen) {
             Screen.Categories -> {
@@ -38,64 +38,36 @@ import androidx.compose.ui.unit.*
                 Heading("Spreadsheets", 24)
                 CardGroup {
                     Option(R.drawable.ic_file_spreadsheet,"Export one month","Excel workbook · unencrypted") {
-                        m.files.month = m.month
+                        m.files.month = m.report.month
                         m.panel = Panel.Export
                     }
                 }
                 Label("Manual files go to a location you choose. Automatic uploads are optional.",15,colors.faint)
             }
-            Screen.Appearance -> {
-                Top("Appearance") { m.back() }
-                val modes = listOf("System","Daylight","Night")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    repeat(2) { i ->
-                        Column(Modifier.weight(1f).clickable { m.settings(p.copy(theme = modes[i+1])) }) {
-                            val shape = RoundedCornerShape(20.dp)
-                            Horizon(i == 1,Modifier.fillMaxWidth().height(110.dp).clip(shape)
-                                .border(2.dp, if (p.theme == modes[i+1]) colors.accent else colors.rule,shape))
-                            Label(modes[i+1],modifier = Modifier.padding(top = 8.dp))
-                        }
-                    }
-                }
-                Segments(modes,modes.indexOf(p.theme)) { m.settings(p.copy(theme = modes[it])) }
-                CardGroup {
-                    Option(R.drawable.ic_feather,"Reduce motion","Simplify transitions",p.reduced) { m.settings(p.copy(reduced = !p.reduced)) }
-                }
-                Heading("Preview",26)
-                CardGroup {
-                    Label("Spent today", 15, colors.faint)
-                    Label(m.label(parseAmount("620",m.code)!!),40, weight = 600)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Badge("Dining out")
-                        Label("Dining out", modifier = Modifier.weight(1f))
-                        Label(m.label(-parseAmount("240",m.code)!!),17)
-                    }
-                }
-            }
+            Screen.Appearance -> AppearanceScreen(m)
             else -> {
                 Top("Settings") { m.back() }
-                Heading("Everyday use",24)
+                AppearanceLink(m)
+                Heading("Everyday use", 21)
                 CardGroup {
-                    Option(R.drawable.ic_palette,"Appearance",p.theme) { m.go(Screen.Appearance) }
+                    Option(R.drawable.ic_zap,"Open on keypad","Skip Today on launch",p.quick, colors.warm) { m.settings(p.copy(quick = !p.quick)) }
                     HorizontalDivider(color = colors.rule)
-                    Option(R.drawable.ic_zap,"Open on keypad","Skip Today on launch",p.quick) { m.settings(p.copy(quick = !p.quick)) }
+                    Option(R.drawable.ic_vibrate,"Keypad feedback", checked = p.vibration, tint = colors.secondary) { m.settings(p.copy(vibration = !p.vibration)) }
                     HorizontalDivider(color = colors.rule)
-                    Option(R.drawable.ic_vibrate,"Keypad feedback", checked = p.vibration) { m.settings(p.copy(vibration = !p.vibration)) }
-                    HorizontalDivider(color = colors.rule)
-                    Option(R.drawable.ic_eye_off,"Hide amounts on launch","Tap the total on Today to reveal",p.hide) {
+                    Option(R.drawable.ic_eye_off,"Hide amounts on launch","Tap the total on Today to reveal",p.hide, colors.positive) {
                         m.settings(p.copy(hide = !p.hide)) { m.hidden = !p.hide }
                     }
                 }
-                Heading("Ledger",24)
+                Heading("Ledger", 21)
                 CardGroup {
-                    Option(R.drawable.ic_wallet_minimal,"Wallet","Banks, cards and billing cycles") { m.openWallet() }
-                    Option(R.drawable.ic_repeat2,"Routines","Shortcuts, renewals and refunds") { m.openWallet(Screen.Plans) }
-                    Option(R.drawable.ic_tags,"Categories",p.categories().size.toString() + " expense categories") { m.go(Screen.Categories) }
+                    Option(R.drawable.ic_wallet_minimal,"Wallet","Banks, cards and billing cycles", tint = colors.positive) { m.openWallet() }
+                    Option(R.drawable.ic_repeat2,"Routines","Shortcuts, renewals and refunds", tint = colors.secondary) { m.openWallet(Screen.Plans) }
+                    Option(R.drawable.ic_tags,"Categories",p.categories().size.toString() + " expense categories", tint = colors.rose) { m.go(Screen.Categories) }
                     HorizontalDivider(color = colors.rule)
-                    Option(R.drawable.ic_folder_lock,"Backup & export","Google sync, encrypted copies and Excel") { m.go(Screen.Data) }
+                    Option(R.drawable.ic_folder_lock,"Backup & export","Google sync, encrypted copies and Excel", tint = colors.warm) { m.go(Screen.Data) }
                 }
                 Label("Currency · " + currencies[p.currency] + " (" + p.currency + ")",15,colors.faint)
-                Label("Cointrack 0.5.0",14,colors.faint)
+                Label("Cointrack " + BuildConfig.VERSION_NAME,14,colors.faint)
             }
         }
     }

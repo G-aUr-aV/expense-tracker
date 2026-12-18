@@ -16,7 +16,26 @@ python3 tools/verify_apk.py --test-sign app/build/outputs/apk/release/app-releas
 
 The last command signs a temporary copy with a disposable key and removes both when finished. It checks APK integrity, signature, alignment, package ID, version, permission and component allowlists, backup flags and unwanted files. To inspect an already signed release, run `python3 tools/verify_apk.py path/to/signed.apk` without the flag. The policy rejects debuggable APKs.
 
+For a standalone tour, run `python3 tools/preview.py` after the unit tests. It combines fictional native renders, captions, the local font and its license in one offline HTML file. See [Adding a theme](themes.md) for the focused checks.
+
 Robolectric exercises the native Compose UI and Room upgrade on x86-64 and ARM64 Linux. See `app/build/reports/tests/testDebugUnitTest` and `app/build/reports/grove`. The CI emulators use synthetic data only. The device script is restricted to a disposable GitHub Actions emulator.
+
+## Code map
+
+Start under [the application package](../app/src/main/java/dev/gaurav/cointrack).
+
+| Change | Start here | Regression checks |
+| --- | --- | --- |
+| Theme or scene | `ThemeCatalog.kt`, `CointrackTheme.kt`, `Scene.kt` | ThemeCatalogTest, ArtworkTest, ThemeFlowTest, MotionTest |
+| Home, appearance or navigation | `Today.kt`, `AppearanceScreen.kt`, `Navigation.kt`, `MainActivity.kt` | PostcardTest, JourneyTest |
+| Draft, category or payment | `EntryDraft.kt`, `QuickPick.kt`, `Capture.kt`, `Keypad.kt` | DraftTest, WalletTest, JourneyTest |
+| Entries and persistence | `Ledger.kt`, `LedgerStore.kt`, `JournalModel.kt` | LedgerTest, MigrationTest, FilesTest |
+| Reports or limits | `ReviewState.kt`, `Report.kt`, `MonthlyRecap.kt`, `Budgets.kt`, `LimitEditor.kt` | ReportTest, InsightsTest |
+| Backup, export or sync | `Files.kt`, `Transfer.kt`, `MonthlyBook.kt`, `CloudSync.kt` | FilesTest, CloudTest |
+
+The foreground model owns screen transitions and starts writes. LedgerStore commits a record change and checks growth in one transaction before publishing a new snapshot. Preference-only changes write one row. The appearance gallery keeps the most recent complete choice while a write is in flight. The UI renders the pending selection immediately. If the write fails it returns to the last committed choice and shows an error.
+
+Keep the nullable scene key in the version 4 Room schema. Auto-migration from version 3 leaves it empty. Existing display-mode values remain valid. An older binary cannot safely open a newer schema. Use a new disposable device for rollback checks, and retain the APK, signing identity and backup from before an upgrade.
 
 ## Install a development build
 

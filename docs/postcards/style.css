@@ -1,0 +1,45 @@
+:root{color-scheme:dark;--ink:#fff9f1;--muted:#c8cadd;--paper:#0e1225;--line:#343a53;--control:#20263e;--accent:#ffcf66;--on:#111529}
+body[data-mode=Daylight]{color-scheme:light;--ink:#152344;--muted:#4d5b79;--paper:#f2f5ff;--line:#c8d2e8;--control:white;--accent:#234da8;--on:#fff}
+body[data-mode=Black]{--paper:#000;--line:#282733;--control:#17161d}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--paper);color:var(--ink);font:500 16px/1.4 DM,system-ui,sans-serif;max-width:1630px;padding:0 clamp(18px,4vw,74px)}
+button,select{color:inherit;font:inherit;cursor:pointer;background:none;padding:0;border:0}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+button,select,body{transition:background .2s,color .2s}
+header,footer,.lead,.brand,.choices,.steps,nav,.controls,.caption{display:flex;align-items:center}
+header,footer,.lead,.caption{justify-content:space-between;gap:16px}
+header{padding:20px 0;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:24px;letter-spacing:-.8px;gap:9px}
+.brand span{margin-left:3px;color:var(--muted);font-size:13px;letter-spacing:0;align-self:flex-end;padding-bottom:5px}
+.choices{border-radius:28px;padding:4px;gap:3px;background:var(--control)}
+.choices button{border-radius:24px;height:40px;padding:0 19px;font-size:15px}
+.choices button[aria-pressed=true],.controls #right{background:var(--accent);color:var(--on);font-weight:700}
+.lead{margin:clamp(20px,3.7vh,38px) 0 24px;align-items:flex-end}
+h1{font-size:clamp(2.1rem,4vw,3.5rem);line-height:1.05;letter-spacing:-.045em;margin:0 0 7px}
+p,footer,label{margin:0;color:var(--muted)}
+label{display:flex;align-items:center;gap:12px;font-size:14px}
+select{background:var(--control);color:var(--ink);padding:0 16px;height:45px;border:1px solid var(--line);border-radius:15px;font-size:16px}
+#board{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));justify-items:center;gap:clamp(12px,2.4vw,34px);margin:auto;max-width:calc(181svh - 435px);min-width:min(820px,100%)}
+.phone{width:100%;max-width:390px;display:flex;flex-direction:column;gap:12px;align-items:center;border-radius:24px}
+.phone img,#full{width:100%;height:auto;display:block;aspect-ratio:390/844;border-radius:7.5%/3.5%;box-shadow:0 0 0 1px var(--line),0 10px 30px -18px #000b}
+.phone img{transition:transform .2s}
+.phone:hover img{transform:translateY(-4px)}
+.phone span{font-size:16px;font-weight:700;letter-spacing:-.25px}
+nav{justify-content:center;gap:14px;margin:22px 0}
+nav>button,.caption button{width:44px;height:44px;display:grid;place-items:center;background:var(--control);border-radius:100%}
+svg{stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.steps button{width:26px;height:44px;border-radius:15px}
+.steps button:after{content:"";display:block;margin:auto;width:8px;height:8px;border-radius:12px;background:var(--muted);opacity:.55}
+.steps button[aria-pressed=true]:after{width:20px;opacity:1;background:var(--accent)}
+#index{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:15px 0 25px;font-size:14px}
+dialog{padding:0;background:transparent;color:var(--ink);border:none;max-height:100dvh;max-width:100%}
+dialog::backdrop{background:color-mix(in srgb,var(--paper) 94%,transparent)}
+.viewer{width:min(95vw,430px,max(240px,calc(46dvh - 60px)))}
+.controls,.caption{padding:8px 0}
+.controls{gap:8px}
+.controls button{background:var(--control);border-radius:17px;height:46px;flex:1}
+#position{font-size:14px}
+@media(max-width:840px){#board{grid-template-columns:repeat(2,minmax(0,1fr));max-width:645px;min-width:0;gap:20px}.phone{gap:8px}.lead{align-items:flex-start}.steps{display:none}footer{flex-direction:column;align-items:flex-start;gap:6px}}
+@media(max-width:600px){header,.lead{flex-wrap:wrap;gap:14px}.brand img{width:32px;height:32px}.brand{font-size:20px}.brand span{display:none}.choices button{padding:0 10px;font-size:14px}.lead{margin:16px 0 22px}.lead label,.lead select{flex:1}.lead p{font-size:14px}.phone span{font-size:15px}#board{gap:16px 10px}header{padding:14px 0}.choices{flex:1}.choices button{flex:1;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

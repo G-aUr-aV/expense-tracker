@@ -5,9 +5,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
 import kotlinx.coroutines.*
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -15,54 +13,90 @@ import java.time.YearMonth
 
 private val draftJson = Json { ignoreUnknownKeys = true }
 
-@Serializable
-data class Draft(val row: Entry, val raw: String = "", val editing: Boolean = false,
-    val manualPayment: Boolean = false, val manualCategory: Boolean = false,
-    val reason: String = "", val shared: Boolean = false)
-
-enum class Screen { Today, Review, Budgets, Settings, Appearance, Categories, Expense, Data, Cloud, Wallet, Plans, Statement }
-enum class Panel { Calculator, Filters, Category, Payment, Details, Extras, Currency, NewCategory, Limit, Delete, Backup, Restore, Export, Replace, Account, Routine, Duplicate, Type, Destination, Day, CloudPassword, CloudSheets, Disconnect }
+enum class Screen { Today, Review, Recap, Budgets, Settings, Appearance, Categories, Expense, Data, Cloud, Wallet, Plans, Statement }
+enum class Panel { Calculator, Filters, Month, Category, Payment, Details, Extras, Currency, NewCategory, Limit, Delete, Backup, Restore, Export, Replace, Account, Routine, Duplicate, Type, Destination, Day, CloudPassword, CloudSheets, Disconnect }
 
 class JournalModel(app: Application, private val state: SavedStateHandle) : AndroidViewModel(app) {
-    private val database = Room.databaseBuilder(app, Accounts::class.java, "cointrack.db").build()
-    var book by mutableStateOf<Ledger?>(null)
+    private val store = LedgerStore(app)
+    var book by mutableStateOf<Ledger?>(null, referentialEqualityPolicy())
         private set
     val prefs get() = book?.prefs ?: Preferences()
+    private var pendingAppearance by mutableStateOf<Appearance?>(null)
+    private var welcomeChoice by mutableStateOf(state.get<String>("scene"))
+    val appearance: Appearance
+        get() {
+            val current = pendingAppearance ?: prefs.appearance()
+            if (prefs.currency.isNotEmpty()) return current
+            val choice = Edition.entries.find { it.id == welcomeChoice } ?: return current
+            return current.copy(edition = choice)
+        }
+
+    fun previewScene(scene: Edition) {
+        if (prefs.currency.isNotEmpty() || busy) return
+        welcomeChoice = scene.id
+        state["scene"] = scene.id
+    }
+
     val code get() = prefs.currency.ifEmpty { "INR" }
     val files = Transfer()
     val entries get() = book?.entries.orEmpty()
     var today by mutableStateOf(LocalDate.now())
-    var month by mutableStateOf(YearMonth.now())
+    // Wallet, Budgets and Recap can open a scoped review without replacing a saved search.
+    private data class ReportFocus(val origin: Screen, val report: ReviewState)
+    private var focus by mutableStateOf<ReportFocus?>(null)
+    var mainReport by mutableStateOf(ReviewState())
+        private set
+    val report get() = focus?.report ?: mainReport
+    private var browsing by mutableStateOf(state.get<String>("homeDate")?.let(LocalDate::parse))
+    val homeDate: LocalDate get() = browsing?.coerceAtMost(today) ?: today
+
+    fun browse(date: LocalDate) {
+        if (date > today) return
+        browsing = date.takeUnless { it == today }
+        state["homeDate"] = browsing?.toString()
+    }
+
+    fun reviewMonth() {
+        if (busy) return
+        focus = null
+        mainReport = ReviewState(YearMonth.from(homeDate))
+        go(Screen.Review)
+    }
 
     fun refreshDate(date: LocalDate) {
         if (date == today) return
-        if (month == YearMonth.from(today) && filter.isEmpty() && !searching && panel == null) {
-            month = YearMonth.from(date)
+        if (report.month == YearMonth.from(today) && report.label.isEmpty() && !report.searching && panel == null) {
+            report.month = YearMonth.from(date)
         }
         today = date
     }
     var screen by mutableStateOf(Screen.Today)
     var panel by mutableStateOf<Panel?>(null)
     var selected by mutableStateOf("")
-    var fromBudget by mutableStateOf(false)
+        private set
+    private var linkedFrom: String? = null
+
+    fun reviewPurchases(group: ReportGroup, name: String, account: Source? = null) {
+        if (busy || name.isBlank()) return
+        val month = if (account != null) YearMonth.from(today) else report.month
+        focus = ReportFocus(screen, ReviewState(month, group, name, ReportFilters(accountId = account?.id)))
+        go(Screen.Review)
+    }
+
+    fun resetReport() {
+        mainReport = ReviewState(report.month)
+        focus = null
+    }
+
     var hidden by mutableStateOf(false)
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     var message by mutableStateOf("")
+    val feedback get() = if (hidden && purchaseMessage) "Saved" else message
+    private var purchaseMessage = false
     var savedId by mutableStateOf<String?>(null)
     var priorTotal by mutableStateOf<Long?>(null)
     var feedbackId by mutableIntStateOf(0)
-    var filter by mutableStateOf("")
-    var search by mutableStateOf("")
-    var section by mutableIntStateOf(0)
-    var filters by mutableStateOf(ReportFilters())
-    private var searchOpen by mutableStateOf(false)
-    var searching: Boolean
-        get() = searchOpen
-        set(open) {
-            if (!open) { filters=ReportFilters(); search="" }
-            searchOpen=open
-        }
     var budgetCategory by mutableStateOf("")
     var newName by mutableStateOf("")
     var addingDestination = false
@@ -73,7 +107,14 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     var statementMonth by mutableStateOf(YearMonth.now())
     var statementFrom = Screen.Wallet
     var statementId by mutableStateOf("")
-    var chartDay by mutableIntStateOf(1)
+    private var returnToDay = false
+
+    fun openDay(day: Int) {
+        if (busy) return
+        report.day = day.coerceIn(1, report.month.lengthOfMonth())
+        panel = Panel.Day
+    }
+
     var walletFrom = Screen.Today
     private var plansFrom = Screen.Today
     private var previous = Screen.Today
@@ -105,9 +146,7 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
 
     fun queue(action: JournalModel.() -> Unit) {
         if (reading) return
-        if (!busy && draft?.let { !it.editing && !it.shared && it.raw.isEmpty() && it.row.amount == 0L &&
-            it.row.kind == Kind.Expense && it.row.note.isBlank() && it.row.merchant.isBlank() &&
-            !it.manualPayment && !it.manualCategory && it.row.routineId == null } == true && panel == null) draft = null
+        if (!busy && draft?.isEmpty() == true && panel == null) draft = null
         pending = action
         if (draft != null) error = "Finish or close this draft to open the next one."
     }
@@ -145,38 +184,66 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
         else if (prefs.currency.isNotEmpty() && draft == null && !busy && panel == null) start()
     }
 
-    fun change(after: () -> Unit = {}, write: Accounting.() -> Unit) {
+    fun change(after: () -> Unit = {}, write: Accounting.() -> Unit) =
+        transact(after) { store.change(book, write) }
+
+    fun settings(next: Preferences, after: () -> Unit = {}) =
+        transact(after) { store.preferences(requireNotNull(book), next) }
+
+    private fun transact(after: () -> Unit, operation: suspend () -> Ledger) {
         if (busy) return
         error = ""
         busy = true
         viewModelScope.launch {
             try {
-                val latest = withContext(Dispatchers.IO) {
-                    database.runInTransaction(java.util.concurrent.Callable {
-                        database.dao().run {
-                            write()
-                            snapshot().also { next -> book?.let { next.checkGrowthFrom(it) } }
-                        }
-                    })
-                }
-                val changed = book != latest
+                val latest = operation()
+                val changed = book !== latest
                 book = latest
                 if (changed) runCatching { CloudStore(getApplication()).request() }
-                busy = false
-                after()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LedgerLimit) {
                 error = e.message.orEmpty()
+                return@launch
             } catch (_: Exception) {
                 error = if (book == null) "Couldn’t open your ledger." else "Couldn’t save changes. Try again."
+                return@launch
             } finally {
                 busy = false
             }
+            after()
         }
     }
 
-    fun settings(next: Preferences, after: () -> Unit = {}) = change(after) { save(next) }
+    // Gallery changes are immediate. While Room writes, keep the latest complete selection and
+    // never reload up to 100,000 entries to change a color. Other mutations use the same busy gate.
+    fun style(transform: (Appearance) -> Appearance) {
+        if (book == null || (busy && pendingAppearance == null)) return
+        val next = transform(appearance)
+        if (next == appearance) return
+        pendingAppearance = next
+        if (busy) return
+        busy = true
+        error = ""
+        viewModelScope.launch {
+            try {
+                while (true) {
+                    val value = pendingAppearance ?: break
+                    val data = prefs.copy(theme = value.mode.key, edition = value.edition.id, reduced = value.reduced)
+                    book = store.preferences(requireNotNull(book), data)
+                    if (value == pendingAppearance) break
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                error = "Couldn’t save appearance. Choose the theme again."
+            } finally {
+                pendingAppearance = null
+                busy = false
+                runCatching { CloudStore(getApplication()).request() }
+            }
+        }
+    }
 
     fun tell(text: String, revert: (Accounting.() -> Unit)? = null) {
         dismiss()
@@ -187,6 +254,7 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
 
     fun dismiss() {
         message = ""
+        purchaseMessage = false
         undo = null
         savedId = null
         priorTotal = null
@@ -198,101 +266,78 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
     }
 
     fun go(to: Screen) {
-        if (busy) return
-        if (to == Screen.Expense) previous = screen
-        if (to != Screen.Expense && to != Screen.Review) {
-            if (fromBudget) filter = ""
-            fromBudget = false
+        if (busy && pendingAppearance == null) return
+        if (to == Screen.Expense) {
+            previous = screen
+            returnToDay = panel == Panel.Day
         }
+        if (to != Screen.Expense && to != Screen.Review) focus = null
         screen = to
         panel = null
         error = ""
     }
     fun back() {
-        if (busy) return
+        if (busy && pendingAppearance == null) return
         error = ""
         when {
             panel != null -> { files.clear(); panel = null }
             draft != null -> draft = null
-            screen == Screen.Expense -> { screen = previous }
+            screen == Screen.Today && homeDate != today -> browse(today)
+            screen == Screen.Expense && linkedFrom != null -> {
+                selected = requireNotNull(linkedFrom)
+                linkedFrom = null
+            }
+            screen == Screen.Expense -> {
+                screen = previous
+                if (returnToDay) panel = Panel.Day
+            }
             screen == Screen.Statement -> go(statementFrom)
             screen == Screen.Plans -> go(plansFrom)
             screen == Screen.Wallet -> go(walletFrom)
             screen == Screen.Cloud -> go(Screen.Data)
             screen in listOf(Screen.Appearance, Screen.Categories, Screen.Data) -> go(Screen.Settings)
-            screen == Screen.Review && fromBudget -> go(Screen.Budgets)
-            screen == Screen.Review && filter.isNotBlank() -> filter = ""
-            screen == Screen.Review && searching -> { searching = false; search = "" }
+            screen == Screen.Recap -> go(Screen.Review)
+            screen == Screen.Review && focus != null -> go(requireNotNull(focus).origin)
+            screen == Screen.Review && report.label.isNotBlank() -> report.label = ""
+            screen == Screen.Review && report.searching -> resetReport()
             else -> go(Screen.Today)
         }
     }
     fun view(row: Entry) {
         if (busy) return
         dismiss()
+        linkedFrom = null
         selected = row.id
         go(Screen.Expense)
     }
 
-    fun start(source: Entry? = null, edit: Boolean = false, refund: Boolean = false) {
+    fun follow(row: Entry) {
+        if (busy) return
+        linkedFrom = if (linkedFrom == row.id) null else linkedFrom ?: selected
+        selected = row.id
+    }
+
+    fun start(source: Entry? = null, edit: Boolean = false, refund: Boolean = false, date: LocalDate = today) {
         if (busy || draft != null) return
         dismiss()
         error = ""
-        val last = entries.firstOrNull { it.kind == Kind.Expense }
-        val choice = book!!.quickChoices().first()
-        val initial = Entry(amount = 0, category = last?.category ?: expenses.first(),
-            payment = choice.method, sourceId = choice.sourceId, day = today.toString())
-        draft = when {
-            source == null -> Draft(initial)
-            edit -> Draft(source, number(source.amount, code), true, true, true)
-            refund -> Draft(initial.copy(kind = Kind.Refund, category = source.category, payment = source.payment,
-                parent = source.id, merchant = source.merchant, sourceId = source.sourceId))
-            else -> Draft(initial.copy(category = source.category, payment = source.payment, kind = source.kind,
-                merchant = source.merchant, note = source.note, sourceId = source.sourceId).let {
-                    if (book!!.usable(it.choice())) it.withPayment(book!!.normalize(it.choice())) else it.copy(sourceId = null)
-                }, number(source.amount, code))
-        }
+        draft = requireNotNull(book).createDraft(source, edit, refund, date)
     }
+
     fun choose(payment: Payment) {
-        val d = draft ?: return
-        val old = d.row.choice()
-        if (payment == old) {
-            draft = d.copy(manualPayment = true, reason = "Your choice")
-            return
-        }
-        draft = d.copy(row = d.row.withPayment(payment), manualPayment = true, reason = "Your choice")
+        draft = draft?.payingWith(payment) ?: return
         error = ""
     }
 
     fun merchant(name: String) {
-        val d = draft ?: return
-        val text = name.trim().take(80)
-        val suggestion = book!!.suggest(text)
-        val row = d.row.copy(merchant = text)
-        if (row.kind != Kind.Expense || d.row.merchant.equals(text,true)) {
-            draft = d.copy(row = row)
-            return
-        }
-        val value = if (d.manualPayment) row.choice() else suggestion.payment ?: book!!.quickChoices().first()
-        val category = if (d.manualCategory) row.category else
-            suggestion.category ?: merchantBrand(text)?.category ?: entries.firstOrNull { it.kind == Kind.Expense }?.category ?: expenses.first()
-        draft = d.copy(row = row.withPayment(value).copy(category = category),
-            reason = if (d.manualPayment) d.reason else suggestion.reason)
+        draft = draft?.withMerchant(name, requireNotNull(book)) ?: return
     }
 
     fun useRoutine(r: Routine) {
         if (busy) return
         panel = null
         if (draft == null) start()
-        val d = draft ?: return
-        val payment = book!!.normalize(Payment(r.sourceId, r.method))
-        val active = book!!.usable(payment)
-        val occurrence = r.nextDue(entries)?.toString()
-        val pick = if (d.manualPayment || !active) d.row.choice() else payment
-        draft = d.copy(row = d.row.withPayment(pick).copy(merchant = r.merchant,
-            category = if (d.manualCategory) d.row.category else r.category,
-            routineId = r.id, occurrence = occurrence),
-            raw = d.raw.ifBlank { r.amount?.let { number(it,code) }.orEmpty() },
-            reason = if (!active) "Check account" else if (d.manualPayment) "Your choice" else "Routine")
+        draft = draft?.withRoutine(r, requireNotNull(book)) ?: return
     }
 
     fun openWallet(page: Screen = Screen.Wallet) {
@@ -315,18 +360,14 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
 
     fun input(key: String) {
         if (busy) return
-        val d = draft ?: return
-        val raw = when (key) {
-            "DEL" -> d.raw.dropLast(1)
-            "CLEAR" -> ""
-            "." -> if ('.' in d.raw || scale(code) == 0) return else d.raw.ifEmpty { "0" } + "."
-            else -> (if (d.raw == "0") "" else d.raw) + key
-        }
-        if (raw.substringBefore('.').length <= 9 && raw.substringAfter('.', "").length <= scale(code)) {
-            draft = d.copy(raw = raw)
+        val previous = draft ?: return
+        val next = previous.withKey(key, code)
+        if (next != previous) {
+            draft = next
             error = ""
         }
     }
+
     fun commit(confirmed: Boolean = false) {
         val d = draft ?: return
         val amount = parseAmount(d.raw, code) ?: return
@@ -340,23 +381,24 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
             return
         }
         val old = entries.find { it.id == row.id }
-        val candidate = entries.filter { it.id != row.id } + row
         try {
-            book!!.checkEntry(row, candidate.associateBy { it.id }, candidate.groupBy { it.parent })
+            requireNotNull(book).checkChange(row)
         } catch (_: IllegalArgumentException) {
             error = "Check the amount, category and dates against linked refunds."
             return
         }
-        val prior = entries.filter { it.day == today.toString() }.sumOf { it.spent() }
+        val prior = entries.sumOf { if (it.day == row.day) it.spent() else 0L }
         val confirmation = if (hidden) "Saved" else money(amount, code) + " saved · " + book!!.paidWith(row)
         change({
             draft = null
             panel = null
             if (!d.editing && screen == Screen.Expense) go(previous)
             tell(confirmation) { if (old == null) remove(row) else save(old) }
-            if (screen == Screen.Today && row.day == today.toString() && !prefs.reduced) {
+            purchaseMessage = true
+            if (screen == Screen.Today) {
+                browse(LocalDate.parse(row.day))
                 savedId = row.id
-                priorTotal = prior
+                priorTotal = prior.takeUnless { prefs.reduced }
             }
         }) { save(row) }
     }
@@ -373,5 +415,5 @@ class JournalModel(app: Application, private val state: SavedStateHandle) : Andr
         }) { remove(row) }
     }
     fun label(amount: Long) = if (hidden) "••••" else money(amount, code)
-    override fun onCleared() { files.clear(); database.close() }
+    override fun onCleared() { files.clear(); store.close() }
 }
