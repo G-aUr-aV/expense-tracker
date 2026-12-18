@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +21,9 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-rIN-w390dp-h844dp-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class ArtworkTest : NativeFlow() {
+// Queue the four simultaneous bitmap completions on the test clock. An unconfined
+// continuation can re-enter the composition on a decoder thread during a palette swap.
+class ArtworkTest : NativeFlow(StandardTestDispatcher()) {
     @Test fun textZonesStayReadableOverDayAndNightArt() {
         begin()
         val active = mutableStateOf(Appearance().palette(true))

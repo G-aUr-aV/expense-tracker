@@ -5,12 +5,15 @@ import android.graphics.Canvas
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelProvider
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.*
 import android.content.res.Configuration
 import java.io.File
 
-abstract class NativeFlow {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+abstract class NativeFlow(effectContext: CoroutineContext = EmptyCoroutineContext) {
+    @OptIn(ExperimentalTestApi::class)
+    @get:Rule val ui = createAndroidComposeRule<MainActivity>(effectContext = effectContext)
     protected val model get() = ViewModelProvider(ui.activity)[JournalModel::class.java]
     protected fun await(label: String) {
         ui.waitUntil(15000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
