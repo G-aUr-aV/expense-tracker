@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.*
 
 @Composable fun Panels(m: JournalModel) {
     val d = m.draft
-    val source = m.entries.find { it.id == m.selected }
+    val source = if (m.panel == Panel.Delete) m.entries.find { it.id == m.selected } else null
     when (m.panel) {
         Panel.Calculator -> if (d!=null) CalculatorSheet(m,d)
         Panel.Category -> if (d != null) Sheet(m, "Category") {
@@ -97,60 +97,5 @@ import androidx.compose.ui.unit.*
             Action("Keep entry", R.drawable.ic_x, false) { m.back() }
         }
         else -> Unit
-    }
-}
-
-@Composable fun Details(m: JournalModel) {
-    val row = m.entries.firstOrNull { it.id == m.selected } ?: return
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Top(row.kind.name) { m.back() }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MerchantIcon(row.merchant,row.category)
-            Column {
-                Label(row.label(),20,weight=700)
-                if(row.merchant.isNotBlank() && row.kind!=Kind.Refund) Label(row.category,14,colors.faint)
-            }
-        }
-        Label((when (row.kind) { Kind.Expense -> "−"; Kind.Transfer -> "↔ "; else -> "+" }) + m.label(row.amount), 42, weight = 600)
-        Label(java.time.LocalDate.parse(row.day).print("EEEE, d MMMM yyyy") + " · " + m.book!!.paidWith(row), 15,colors.faint)
-        if (row.note.isNotBlank()) Label(row.note,16,colors.faint)
-        CardGroup {
-            Option(R.drawable.ic_pencil, "Edit entry") { m.start(row, edit = true) }
-            if (row.kind == Kind.Expense) {
-                Option(R.drawable.ic_repeat2, "Repeat expense") { m.start(row) }
-                Option(R.drawable.ic_pin,"Pin for next time",checked=row.pinned) { m.update(row.copy(pinned=!row.pinned)) }
-            }
-        }
-        CardGroup {
-            if (row.kind == Kind.Expense) {
-                val remaining = m.book!!.available(row)
-                if (remaining > 0) Option(R.drawable.ic_undo2,"Record a refund","Up to " + m.label(remaining)) { m.start(row, refund = true) }
-                else Label("Fully refunded", 16, colors.accent)
-                if (remaining > 0) Option(R.drawable.ic_calendar_days,"Waiting for a refund","Track in Routines",row.waiting) {
-                    m.update(row.copy(waiting=!row.waiting))
-                }
-                var reflect by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf(false) }
-                Option(R.drawable.ic_feather,"Was it worth it?",row.reflection) { reflect=!reflect }
-                if(reflect) {
-                    val answers=listOf("Worth it","Unsure","Skip next time")
-                    Segments(answers,answers.indexOf(row.reflection)) {
-                        m.update(row.copy(reflection=if(answers[it]==row.reflection) "" else answers[it]))
-                        reflect=false
-                    }
-                }
-                Option(R.drawable.ic_zap,"Make a routine","Add a shortcut, rule or subscription") {
-                    m.routineSeed = Routine(merchant=row.merchant,category=row.category,sourceId=row.sourceId,
-                        method=row.payment,amount=row.amount)
-                    m.panel=Panel.Routine
-                }
-                m.entries.filter { it.parent == row.id }.forEach { refund ->
-                    Option(R.drawable.ic_receipt_text,"Refund · " + m.label(refund.amount), refund.day) { m.selected = refund.id }
-                }
-            }
-            m.entries.find { it.id == row.parent }?.let { parent ->
-                Option(R.drawable.ic_receipt_text,"Original expense",parent.label() + " · " + m.label(parent.amount)) { m.selected = parent.id }
-            }
-            Option(R.drawable.ic_trash2,"Delete entry") { m.panel = Panel.Delete }
-        }
     }
 }

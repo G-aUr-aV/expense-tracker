@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.dp
             m.panel=null
         }) {
             save(value)
-            if(old!=null && old.name!=value.name && book.prefs.savedGroup==3 && book.prefs.savedReport==old.name)
+            if(old!=null && old.name!=value.name && book.prefs.savedGroup == ReportGroup.Accounts.id && book.prefs.savedReport==old.name)
                 save(book.prefs.copy(savedReport=value.name))
         }
     }

@@ -3,12 +3,12 @@ package dev.gaurav.cointrack
 import java.time.LocalDate
 import java.time.YearMonth
 
-fun Entry.groupLabel(section: Int, book: Ledger? = null): String = when (section) {
-    1 -> category
-    2 -> merchant.ifBlank { "No merchant" }
-    3 -> book?.source(sourceId)?.name ?: if (payment == "Cash") "Cash" else "No account"
-    4 -> payment
-    else -> ""
+fun Entry.groupLabel(group: ReportGroup, book: Ledger? = null): String = when (group) {
+    ReportGroup.Categories -> category
+    ReportGroup.Merchants -> merchant.ifBlank { "No merchant" }
+    ReportGroup.Accounts -> book?.source(sourceId)?.name ?: if (payment == "Cash") "Cash" else "No account"
+    ReportGroup.Methods -> payment
+    ReportGroup.Entries -> ""
 }
 
 enum class ReportOrder(val label: String) { Latest("Newest"), Largest("Largest"), Smallest("Smallest") }
@@ -51,8 +51,8 @@ fun Ledger.period(month: YearMonth, query: String = "", filters: ReportFilters =
 data class Breakdown(val label: String, val records: List<Entry>) {
     val spent = records.sumOf { it.spent() }
 }
-fun List<Entry>.breakdown(section: Int, book: Ledger? = null) =
-    filter { it.isSpending() }.groupBy { it.groupLabel(section,book) }
+fun List<Entry>.breakdown(group: ReportGroup, book: Ledger? = null) =
+    filter { it.isSpending() }.groupBy { it.groupLabel(group, book) }
         .map { Breakdown(it.key, it.value) }.sortedByDescending { it.spent }
 
 data class Allocation(val name: String, val spent: Long, val limit: Long) {
@@ -70,6 +70,43 @@ fun List<Entry>.dailySpending(month: YearMonth, today: LocalDate): List<Long> {
     val days = if (YearMonth.from(today) == month) today.dayOfMonth else month.lengthOfMonth()
     val indexed = groupBy { LocalDate.parse(it.day).dayOfMonth }
     return (1..days).map { indexed[it].orEmpty().sumOf { e -> e.spent() } }
+}
+
+/** Empty months have no key. A fully refunded month still has its own zero. */
+internal class YearSpending(entries: List<Entry>, year: Int) {
+    private val prefix = "$year-"
+    val months = (1..12).map { YearMonth.of(year, it) }
+    private val totals = entries.asSequence().filter { it.day.startsWith(prefix) }
+        .groupingBy { it.day.substring(0, 7) }
+        .fold(0L) { total, entry -> total + entry.spent() }
+    val net = totals.values.sum()
+    val peak = totals.values.maxOfOrNull { kotlin.math.abs(it) }?.coerceAtLeast(1L) ?: 1L
+    operator fun get(month: YearMonth) = totals[month.toString()]
+}
+
+data class CalendarDay(val date: LocalDate, val entries: List<Entry>) {
+    val spending = entries.sumOf(Entry::spent)
+}
+
+data class SpendingCalendar(val month: YearMonth, val days: List<CalendarDay>) {
+    val leadingSpaces = month.atDay(1).dayOfWeek.value - 1
+    val peak = days.maxOf { kotlin.math.abs(it.spending) }.coerceAtLeast(1L)
+
+    fun weeks(): List<List<CalendarDay?>> {
+        val first = List<CalendarDay?>(leadingSpaces) { null }
+        val last = List<CalendarDay?>((7 - (leadingSpaces + days.size) % 7) % 7) { null }
+        return (first + days + last).chunked(7)
+    }
+}
+
+/** Use exactly the report's filtered entries and keep offsetting refunds visible on zero-net days. */
+fun List<Entry>.spendingCalendar(month: YearMonth): SpendingCalendar {
+    val indexed = groupBy(Entry::day)
+    val days = (1..month.lengthOfMonth()).map {
+        val date = month.atDay(it)
+        CalendarDay(date, indexed[date.toString()].orEmpty())
+    }
+    return SpendingCalendar(month, days)
 }
 
 data class SpendingSeries(val now: List<Long>, val before: List<Long>) {

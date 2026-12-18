@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 · Postcards · version code 6
+
+- Choose Coast, Christmas, Koi or Orbit on the welcome screen or in Appearance. Each scene has separate day and night art, themed charts and a short response to saving. Choose System, Light, Dark or Pure black and control motion separately.
+- Browse a week on Today, enter purchases on a past date and return to today. Use the full keypad on a phone or work side by side in landscape.
+- Jump between months from Year in view. Switch the trend chart to a calendar and open a day. The monthly Recap separates spending from refunds and links categories and merchants back to the ledger.
+- Open account spending from Wallet. Check budget progress per category, use last month’s spending for a limit and undo a budget change.
+- Shared receipts can list the total or a date heading before the payee. Cointrack skips those headings and merchant ID fields when suggesting a name and checking for duplicate expenses.
+- Room schema 4 adds a nullable scene key. Upgrades preserve the previous display mode, wallet and ledger. Old backups and unrecognized scene keys open with Coast.
+- Added native cross-theme rendering, contrast and motion checks and an offline visual comparison.
+
 ## 0.5.0 · Entry and Review · version code 5
 
 - Tap the amount to calculate a share or total. The result rounds once to the currency’s smallest unit.

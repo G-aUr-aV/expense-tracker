@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+  <title>Cointrack · Postcards</title>
+  <link rel="icon" href="ICON_DATA">
+  <style>/* FONTS */ /* STYLE */</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img alt="" src="ICON_DATA" width="42" height="42">Cointrack<span id="version"></span></div>
+    <div class="choices" role="group" aria-label="Display mode" id="modes"></div>
+  </header>
+  <main>
+    <section class="lead">
+      <div><h1 id="heading">Today</h1><p id="info"></p></div>
+      <label>Screen <select id="screen" aria-label="Screen"></select></label>
+    </section>
+    <section id="board" aria-label="Compare the themes"></section>
+    <nav aria-label="Browse screens">
+      <button id="previous" aria-label="Previous screen"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M14 5 7 12 14 19"/></svg></button>
+      <div class="steps" id="progress" aria-label="Choose screen"></div>
+      <span id="index" aria-live="polite" aria-atomic="true"></span>
+      <button id="next" aria-label="Next screen"><svg width="20" height="20" viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg></button>
+    </nav>
+  </main>
+  <footer>Android · Native screens with fictional purchases<span>Choose a phone to enlarge. Use ← and → to browse.</span></footer>
+  <dialog aria-label="Enlarged screen">
+    <div class="viewer">
+      <div class="caption"><select id="edition" aria-label="Theme"></select><span id="position" aria-live="polite"></span>
+        <button id="close" aria-label="Close preview"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+      </div>
+      <img id="full" alt="">
+      <div class="controls"><button id="left">← Back</button><button id="right">Next →</button></div>
+    </div>
+  </dialog>
+  <script id="data" type="application/json">TOUR_DATA</script>
+  <script>/* SCRIPT */</script>
+  <script type="text/plain" id="dm-sans-license">FONT_LICENSE</script>
+</body>
+</html>

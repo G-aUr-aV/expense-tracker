@@ -1,9 +1,11 @@
 <resources>
     <string name="app_name">Cointrack</string>
     <string name="shortcut">Add expense</string>
-    <style name="Grove" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#0A211B</item>
+    <color name="launch_canvas">#F5F7FF</color>
+    <color name="launch_accent">#234DA8</color>
+    <style name="Cointrack" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_canvas</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:colorAccent">#236744</item>
+        <item name="android:colorAccent">@color/launch_accent</item>
     </style>
 </resources>

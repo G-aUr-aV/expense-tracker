@@ -36,6 +36,32 @@ class MigrationTest {
         }
     }
 
+    @Test fun releaseFiveKeepsCardSuffixesAndPrefsAndCanSaveNewEdition() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "postcard-v3-fixture.db"
+        createFixture(name, 3) { db ->
+            db.execSQL("INSERT INTO preferences VALUES (1,'INR','Daylight',1,0,1,1,'Travel',0,1,'Shopping',1)")
+            db.execSQL("INSERT INTO sources VALUES ('c1','ICICI Amazon Pay','Card','Card',1,0,7,24,'amazon','0042')")
+            db.execSQL("INSERT INTO entries(id,created,day,amount,category,payment,kind,merchant,note,pinned,reflection,sourceId) " +
+                "VALUES ('shop',123,'2026-12-13',12000,'Shopping','Card','Expense','Amazon','',0,'','c1')")
+        }
+        val old = Preferences(currency = "INR", theme = "Daylight", quick = true, vibration = false, reduced = true,
+            hide = true, custom = "Travel", learn = false, reminders = true, savedReport = "Shopping", savedGroup = 1)
+        repeat(2) { pass ->
+            val db = Room.databaseBuilder(context, Accounts::class.java, name).allowMainThreadQueries().build()
+            try {
+                val ledger = db.dao().snapshot()
+                ledger.validate()
+                assertEquals(if (pass == 0) old else old.copy(edition = "koi"), ledger.prefs)
+                assertEquals(if (pass == 0) Edition.COAST else Edition.KOI, ledger.prefs.appearance().edition)
+                assertEquals("0042", ledger.sources.single().lastFour)
+                assertEquals("c1", ledger.entries.single().sourceId)
+                assertEquals(12000L, ledger.entries.single().amount)
+                if (pass == 0) db.dao().save(old.copy(edition = "koi"))
+            } finally { db.close() }
+        }
+    }
+
     @Test fun walletUpgradePreservesNamedBanksAndHistory() {
         val context=RuntimeEnvironment.getApplication()
         val name="wallet-v2-fixture.db"

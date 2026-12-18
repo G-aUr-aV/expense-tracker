@@ -5,7 +5,7 @@ Cointrack stores your ledger on the Android device. No account is required. Inte
 ## On the device
 
 - Purchases, income, refunds, dates, merchants, notes, reflections, bank and card nicknames, optional last four card digits, card designs, statement days, routines, payment labels, categories, preferences and budget changes are stored in an app-private Room database. The database has no separate passphrase encryption.
-- Android can retain a draft as saved activity state. **Hide amounts** masks displayed totals. It does not authenticate the user, encrypt the database or prevent screenshots.
+- Android can retain a draft as saved activity state. **Hide amounts** masks totals, transaction rows and amounts in the Appearance preview. Drafts and editors can still show the numbers you are entering or changing. It does not authenticate the user, encrypt the database or prevent screenshots.
 - The launcher and Add expense shortcut open the app. It requests no contacts, SMS, location or broad storage access. The compiled manifest includes AndroidX's signature-level internal permission and a profile receiver guarded by Android's DUMP permission.
 - Android app backup is disabled. Database files are excluded from cloud backup and device transfer in the extraction rules. Make your own backup before replacing a device, clearing storage or uninstalling. Those last two actions remove the app's private copy.
 
@@ -22,7 +22,7 @@ In **Settings → Backup & export**, Android's document picker lets you choose t
 
 | File | Contents | Protection |
 | --- | --- | --- |
-| `.cointrack` or older `.grove` | Ledger, wallet, routines, preferences including categories, and limit revisions | Password-protected with a random salt and nonce. No password recovery. |
+| `.cointrack` or older `.grove` | Ledger, wallet, routines, preferences including categories and appearance, and limit revisions | Password-protected with a random salt and nonce. No password recovery. |
 | Google Sheets and `.xlsx` | Entries for the selected month including account nicknames, transfers, notes and reflections | Unencrypted. Anyone with access to the file can read it. |
 
 The Cointrack archive uses PBKDF2-HMAC-SHA256 with 600,000 iterations and AES-256-GCM. Authentication and ledger validation run before replacement. Review the entry count, currency and dates in the preview. Confirming **Replace ledger** replaces the current records and settings. Keep your previous backup until you verify the restored data.

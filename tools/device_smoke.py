@@ -117,6 +117,23 @@ def smoke():
     nodes("Edit entry")
     capture("bank-purchase")
 
+    # The host is light. A cold launch into a saved dark scene exercises the change
+    # from bootstrap colors to the stored palette while Android dispatches insets.
+    shell("am", "force-stop", package)
+    start()
+    tap("Settings")
+    tap("Appearance")
+    tap("Christmas")
+    tap("Dark")
+    tap("Close")
+    nodes("Christmas · Dark")
+    shell("am", "force-stop", package)
+    start()
+    nodes("₹582")
+    capture("dark-on-light")
+    tap("Settings")
+    nodes("Christmas · Dark")
+
 
 if __name__ == "__main__":
     if os.environ.get("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu") != "1":

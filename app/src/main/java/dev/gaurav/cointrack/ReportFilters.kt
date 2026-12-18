@@ -12,12 +12,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun SearchFields(m: JournalModel, reset: () -> Unit) {
-    val f=m.filters
+    val f=m.report.filters
     val focus=LocalFocusManager.current
     fun edit() { focus.clearFocus(); m.panel=Panel.Filters }
     Row(verticalAlignment=Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
-            Input("Merchant, account, note or amount",m.search) { m.search=it; reset() }
+            Input("Merchant, account, note or amount",m.report.search) { m.report.search=it; reset() }
         }
         RoundIcon(R.drawable.ic_sliders_horizontal,"Filter transactions") { edit() }
     }
@@ -36,14 +36,14 @@ import androidx.compose.ui.unit.dp
         )
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
             Label(criteria.joinToString(" · "),14,colors.accent,600,Modifier.weight(1f).clickable { edit() },lines=2)
-            RoundIcon(R.drawable.ic_x,"Clear filters") { m.filters=ReportFilters();reset() }
+            RoundIcon(R.drawable.ic_x,"Clear filters") { m.report.filters=ReportFilters();reset() }
         }
     }
     if(m.panel==Panel.Filters) FilterSheet(m,reset)
 }
 
 @Composable private fun FilterSheet(m: JournalModel, reset: () -> Unit) {
-    val f=m.filters
+    val f=m.report.filters
     var all by rememberSaveable { mutableStateOf(f.allMonths) }
     var kind by rememberSaveable { mutableStateOf(f.kind) }
     var sourceId by rememberSaveable { mutableStateOf(f.accountId) }
@@ -57,9 +57,9 @@ import androidx.compose.ui.unit.dp
         min!=null && max!=null && min>max -> "Minimum must be less than or equal to maximum."
         else -> null
     }
-    fun apply(value: ReportFilters) { m.section=0; m.filters=value; m.back(); reset() }
+    fun apply(value: ReportFilters) { m.report.group = ReportGroup.Entries; m.report.filters=value; m.back(); reset() }
     Sheet(m,"Filters") {
-        Segments(listOf(m.month.atDay(1).print("MMM yyyy"),"All months"),if(all) 1 else 0) { all=it==1 }
+        Segments(listOf(m.report.month.atDay(1).print("MMM yyyy"),"All months"),if(all) 1 else 0) { all=it==1 }
         CardGroup {
             FilterChoice(R.drawable.ic_receipt_text,"Entry type",kind?.name ?: "All types",
                 listOf("All types")+Kind.entries.map { it.name }) { kind=Kind.entries.getOrNull(it-1) }
@@ -98,7 +98,7 @@ import androidx.compose.ui.unit.dp
 }
 
 @Composable internal fun MatchSummary(m: JournalModel, rows: List<Entry>, drill: Boolean, toggle: () -> Unit) {
-    val kind=if(drill) null else m.filters.kind
+    val kind=if(drill) null else m.report.filters.kind
     val label=when(kind) {
         Kind.Income -> "Income"
         Kind.Transfer -> "Transferred"
@@ -112,7 +112,7 @@ import androidx.compose.ui.unit.dp
             Label(label+" · "+rows.size+if(rows.size==1) " match" else " matches",14,colors.faint)
             Label(m.label(amount),24,weight=700)
         }
-        if(!m.filters.allMonths && kind!=Kind.Income && kind!=Kind.Transfer)
+        if(!m.report.filters.allMonths && kind!=Kind.Income && kind!=Kind.Transfer)
             RoundIcon(R.drawable.ic_chart_no_axes_column,"Show chart") { toggle() }
     }
 }

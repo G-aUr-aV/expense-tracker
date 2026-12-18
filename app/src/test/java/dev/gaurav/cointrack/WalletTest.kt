@@ -81,11 +81,11 @@ class WalletTest {
         val book = data(listOf(purchase,secondary,refund,transfer))
         book.validate()
         assertTrue(book.settled(card,card.closedCycle(today)))
-        val accounts = book.entries.breakdown(3,book)
+        val accounts = book.entries.breakdown(ReportGroup.Accounts,book)
         assertEquals("Axis RuPay",accounts.single().label)
         assertEquals(34000L,accounts.single().spent)
         assertEquals(3,accounts.single().records.size)
-        val methods = book.entries.breakdown(4,book)
+        val methods = book.entries.breakdown(ReportGroup.Methods,book)
         assertEquals(listOf(21000L,13000L),methods.map { it.spent })
         assertEquals(34000L,book.entries.sumOf { it.spent() })
         assertEquals(4,book.period(YearMonth.from(today),"Axis").size)
@@ -131,6 +131,24 @@ class WalletTest {
         assertNull(parseReceipt("UTR 123456789012", "INR",today).amount)
         assertNull(parseReceipt("31/02/2026", "INR",today).date)
     }
+
+    @Test fun receiptHeadingsAndIdentifiersCannotBecomeMerchants() {
+        for (text in listOf(
+            "Total paid INR 240.00\nPaid to Udupi Café",
+            "Today\nPaid ₹240 to Udupi Café via UPI",
+            "Grand total: ₹240\nMerchant name: Udupi Café",
+            "Amount: ₹240\nMerchant ID: SAMPLE\nPayee: Udupi Café",
+            "Paid to\nUdupi Café\nTotal ₹240"
+        )) {
+            val parsed = parseReceipt(text, "INR", today)
+            assertEquals(text, "Udupi Café", parsed.merchant)
+            assertEquals(text, 24000L, parsed.amount)
+        }
+        for (text in listOf("Total: ₹240", "Today\nPaid ₹240", "Merchant ID: SAMPLE", "Merchant ID 123", "Payee VPA: sample@bank")) {
+            assertEquals(text, "", parseReceipt(text, "INR", today).merchant)
+        }
+    }
+
     @Test fun backupCarriesRulesAndOldDataStaysUnassigned() {
         val archive = data(listOf(base.copy(waiting=true))).copy(routines=listOf(visit))
         val pass = "fixture-password".toCharArray()

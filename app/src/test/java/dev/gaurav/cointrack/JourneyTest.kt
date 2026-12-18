@@ -1,51 +1,17 @@
 package dev.gaurav.cointrack
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.lifecycle.ViewModelProvider
 import org.junit.*
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "en-rIN-w390dp-h844dp-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-class JourneyTest {
-    @get:Rule val ui = createAndroidComposeRule<MainActivity>()
-    private val model get() = ViewModelProvider(ui.activity)[JournalModel::class.java]
-    private fun await(label: String) {
-        ui.waitUntil(15000) { ui.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
-    }
-    private fun tap(name: String) = ui.onNodeWithText(name).performClick()
-    private fun icon(name: String) = ui.onNodeWithContentDescription(name).performClick()
-    private fun capture(name: String, sheet: Boolean=false) {
-        ui.waitForIdle()
-        ui.runOnIdle {
-            val root = ui.activity.window.decorView
-            val image = Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
-            val canvas=Canvas(image)
-            root.draw(canvas)
-            if(sheet) {
-                val window=android.view.inspector.WindowInspector.getGlobalWindowViews().last { it!=root }
-                window.draw(canvas)
-            }
-            val file = File("build/reports/grove/$name.png")
-            file.parentFile!!.mkdirs()
-            file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }
-        }
-    }
-    private fun begin() {
-        await("Get started")
-        ui.onNodeWithText("Get started").performScrollTo().performClick()
-        await("A fresh start")
-    }
-
+class JourneyTest : NativeFlow() {
     @Test fun addUndoAndEdit() {
         begin()
         val day = LocalDate.of(2026,12,13)
@@ -94,7 +60,7 @@ class JourneyTest {
         val row = Entry(day = day.toString(), amount = 24000, category = "Dining out", payment = "UPI", merchant = "Lunch")
         ui.runOnIdle {
             model.today = day
-            model.month = java.time.YearMonth.from(day)
+            model.report.month = java.time.YearMonth.from(day)
             model.change {
                 save(row)
                 save(Limit("Dining out", "2026-12", 20000))
@@ -329,10 +295,10 @@ class JourneyTest {
             Assert.assertEquals("Everyday",model.book!!.sources.single().name)
             model.refreshDate(LocalDate.of(2026,12,31))
             model.refreshDate(LocalDate.of(2027,1,1))
-            Assert.assertEquals("2027-01",model.month.toString())
-            model.month = model.month.minusMonths(3)
+            Assert.assertEquals("2027-01",model.report.month.toString())
+            model.report.month = model.report.month.minusMonths(3)
             model.refreshDate(LocalDate.of(2027,2,1))
-            Assert.assertEquals("2026-10",model.month.toString())
+            Assert.assertEquals("2026-10",model.report.month.toString())
         }
     }
 
@@ -398,7 +364,9 @@ class JourneyTest {
         await("Save ₹240")
         tap("Save ₹240")
         await("−₹240")
-        ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
+        // A receipt shared by a second app can put the total above the payee.
+        ui.runOnIdle { model.queue { receive("Today\nTotal paid INR 240.00\nPaid to Udupi Café", null) } }
+        await("Udupi Café")
         await("Save ₹240")
         tap("Save ₹240")
         await("Already recorded?")
@@ -450,7 +418,7 @@ class JourneyTest {
         }
         ui.runOnIdle {
             model.today = day
-            model.month = java.time.YearMonth.from(day)
+            model.report.month = java.time.YearMonth.from(day)
             model.change { save(bank); save(card); save(home); insert(entries) }
         }
         await("₹60")

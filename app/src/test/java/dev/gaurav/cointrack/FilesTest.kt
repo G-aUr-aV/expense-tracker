@@ -19,6 +19,18 @@ class FilesTest {
         file[file.lastIndex] = (file.last().toInt() xor 1).toByte()
         assertThrows(Exception::class.java) { Archive.read(file.inputStream(),password) }
     }
+    @Test fun encryptedRoundTripRetainsTheSceneAndToleratesRetiredThemes() {
+        val password = "example-test-password".toCharArray()
+        for (id in listOf("christmas", "newer-scene", null)) {
+            val original = data.copy(prefs = data.prefs.copy(edition = id, theme = "Black", reduced = true))
+            val file = Archive.encrypt(original, password)
+            val restored = Archive.read(file.inputStream(), password)
+            assertEquals(original, restored)
+            assertEquals(if (id == "christmas") Edition.CHRISTMAS else Edition.COAST, restored.prefs.appearance().edition)
+            assertTrue(restored.prefs.appearance().palette(false).black)
+        }
+    }
+
     @Test fun monthExport() {
         val bytes = ByteArrayOutputStream()
         Workbook.write(bytes,data,"2026-12")

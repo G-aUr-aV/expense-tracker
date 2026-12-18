@@ -16,6 +16,13 @@ These counts describe paths after setup. They exclude opening Android, changing 
 
 The calculator and budget preview add no steps to the ordinary purchase path. The calculator applies only its result. The preview uses the budget that applies on the entry date. Review defaults to a month and can expand a search to all months with filters for account, amount and type.
 
+## Exploring the ledger
+
+- The selected day on Today owns the plus button and Repeat. Back to today resumes the live local date. The permanent bottom bar becomes a rail on wider screens. Tapping the active tab returns to its overview.
+- A calendar day may have entries and a zero balance. Preserve its records. The trend and calendar use the active report filters. Year in view spans the whole ledger and changes the selected month without removing filters.
+- Recap separates gross purchases from refunds. Its category shares and merchant counts describe purchases. Tapping a row opens a net report including matching refunds. Wallet spending uses account identity even when cards share a design.
+- Appearance belongs to the ledger. The choice of scene is independent of the display mode. New ledgers start on Coast and follow Android. Changing appearance preserves drafts and records. Reduce motion suppresses the illustrated effects.
+
 ## Boundaries
 
 - Each local ledger has one currency. Amounts use integer minor units. Expenses increase spending, refunds reduce spending on their own date and income is separate.

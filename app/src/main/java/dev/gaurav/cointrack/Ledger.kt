@@ -90,7 +90,8 @@ data class Preferences(
     @ColumnInfo(defaultValue = "1") val learn: Boolean = true,
     @ColumnInfo(defaultValue = "0") val reminders: Boolean = false,
     val savedReport: String? = null,
-    val savedGroup: Int? = null
+    val savedGroup: Int? = null,
+    val edition: String? = null
 ) {
     fun categories() = expenses + custom.split('|').filter { it.isNotBlank() }
 }
@@ -119,7 +120,16 @@ data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: 
     fun limitsAt(month: String) = limits.filter { it.month <= month }.groupBy { it.category }
         .mapValues { (_, revisions) -> revisions.maxBy { it.month }.amount }.filterValues { it > 0 }.toSortedMap()
 
-    fun checkEntry(e: Entry, all: Map<String, Entry>, children: Map<String?, List<Entry>>) {
+    /** Use the same validation as a full restore, with just the affected purchase and its refunds. */
+    internal fun checkChange(row: Entry) {
+        val related = entries.filter {
+            it.id != row.id && (it.parent == row.id || (row.parent != null &&
+                (it.id == row.parent || it.parent == row.parent)))
+        } + row
+        checkEntry(row, related.associateBy(Entry::id), related.groupBy(Entry::parent))
+    }
+
+    private fun checkEntry(e: Entry, all: Map<String, Entry>, children: Map<String?, List<Entry>>) {
         require(e.amount in 1..MAX_AMOUNT && e.id.length in 1..80)
         require(e.category in when (e.kind) {
             Kind.Income -> incomes
@@ -147,7 +157,8 @@ data class Ledger(val prefs: Preferences, val entries: List<Entry>, val limits: 
     }
 
     fun validate() {
-        require(prefs.currency in currencies && prefs.id == 1 && prefs.theme in listOf("System", "Daylight", "Night"))
+        require(prefs.currency in currencies && prefs.id == 1 && prefs.theme in DisplayMode.entries.map { it.key })
+        require((prefs.edition?.length ?: 0) <= 48)
         require(prefs.custom.length <= 4096 && prefs.categories().all { it.length <= 24 && it !in incomes })
         require(prefs.categories().distinct().size == prefs.categories().size)
         require(entries.size <= MAX_ENTRIES && limits.size <= MAX_LIMITS)
@@ -182,12 +193,13 @@ interface Accounting {
     @Insert fun insert(entries: List<Entry>)
     @Insert fun insertLimits(values: List<Limit>)
     @Delete fun remove(entry: Entry)
+    @Delete fun remove(limit: Limit)
     @Query("DELETE FROM entries") fun clearEntries()
     @Query("DELETE FROM limits") fun clearLimits()
 }
 
-@Database(entities = [Entry::class, Limit::class, Preferences::class, Source::class, Routine::class], version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
+@Database(entities = [Entry::class, Limit::class, Preferences::class, Source::class, Routine::class], version = 4,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
 abstract class Accounts : RoomDatabase() {
     abstract fun dao(): Accounting
 }
