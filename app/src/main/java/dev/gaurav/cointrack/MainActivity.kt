@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -38,15 +37,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appearance = journal.appearance
             val palette = rememberPalette(appearance)
-            val night = palette.night
-            SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !night
-                    isAppearanceLightNavigationBars = !night
-                }
-            }
             CointrackTheme(palette) {
-                Box(Modifier.fillMaxSize().background(colors.paper).safeDrawingPadding().imePadding()) {
+                val buttons = navigationButtonBar()
+                SystemBarIcons(window, buttons)
+                Box(Modifier.fillMaxSize().background(colors.paper)
+                    .safeDrawingPadding().imePadding()) {
                     Journal(journal)
                 }
             }

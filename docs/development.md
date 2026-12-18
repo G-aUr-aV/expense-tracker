@@ -26,7 +26,7 @@ Start under [the application package](../app/src/main/java/dev/gaurav/cointrack)
 
 | Change | Start here | Regression checks |
 | --- | --- | --- |
-| Theme or scene | `ThemeCatalog.kt`, `CointrackTheme.kt`, `Scene.kt` | ThemeCatalogTest, ArtworkTest, ThemeFlowTest, MotionTest |
+| Theme or scene | `ThemeCatalog.kt`, `CointrackTheme.kt`, `Scene.kt`, `SystemBars.kt` | ThemeCatalogTest, ArtworkTest, ThemeFlowTest, MotionTest |
 | Home, appearance or navigation | `Today.kt`, `AppearanceScreen.kt`, `Navigation.kt`, `MainActivity.kt` | PostcardTest, JourneyTest |
 | Draft, category or payment | `EntryDraft.kt`, `QuickPick.kt`, `Capture.kt`, `Keypad.kt` | DraftTest, WalletTest, JourneyTest |
 | Entries and persistence | `Ledger.kt`, `LedgerStore.kt`, `JournalModel.kt` | LedgerTest, MigrationTest, FilesTest |
@@ -48,7 +48,7 @@ Use a spare device or an emulator. Back up any existing ledger first. The debug 
 
 ## Continuous integration
 
-- Android checks run on all pull requests and pushes to `main`. The required `verify` job checks that the build and each emulator job succeeded. API 35 and 37 check fresh installs. API 36 installs the [first Grove build](https://github.com/G-aUr-aV/expense-tracker/commit/626046a7c16b6cddff03e3d976ee84592d6f51ef), saves an expense, updates in place using the same debug key and verifies the purchase. This exercises the Grove package only.
+- Android checks run on all pull requests and pushes to `main`. The required `verify` job checks that the build and each emulator job succeeded. API 35 and 37 check fresh installs. Every device saves Christmas Dark while Android is light, restarts, and checks the purchases and saved appearance. API 36 installs the [first Grove build](https://github.com/G-aUr-aV/expense-tracker/commit/626046a7c16b6cddff03e3d976ee84592d6f51ef), saves an expense, updates in place using the same debug key and verifies the purchase. This exercises the Grove package only.
 - CodeQL analyzes Kotlin, Python, Actions and the JavaScript previews. Dependency review checks pull requests. Dependabot checks Gradle and Actions weekly. A separate trusted push workflow submits resolved Gradle dependencies. Restrict write access to jobs that need it.
 - Use full commit SHAs for Actions. Review dependency versions in their actual runtime, test or build configuration. Do not supply signing passwords, real records or cloud accounts to these checks.
 

@@ -34,6 +34,28 @@ class ThemeCatalogTest {
         }
     }
 
+    @Test fun android15NavigationContrastOnlyAdaptsForMismatchedButtonBars() {
+        for (edition in Edition.entries) for (mode in DisplayMode.entries) for (systemNight in listOf(false, true)) {
+            val palette = Appearance(edition, mode).palette(systemNight)
+            assertNull(palette.buttonBar(35, systemNight, 0, 0, 0))
+            assertNull(palette.buttonBar(34, systemNight, 0, 0, 96))
+            assertNull(palette.buttonBar(36, systemNight, 0, 0, 96))
+            val bar = palette.buttonBar(35, systemNight, 0, 0, 96)
+            assertEquals(palette.night != systemNight, bar != null)
+            if (bar != null) {
+                assertEquals(bar.copy(left = 96, bottom = 0), palette.buttonBar(35, systemNight, 96, 0, 0))
+                assertEquals(bar.copy(right = 96, bottom = 0), palette.buttonBar(35, systemNight, 0, 96, 0))
+            }
+            // Foregrounds sampled from three-button navigation on the API 35 AOSP image.
+            val foreground = if (systemNight) Color(0xFFC5C6D0) else Color(0xFF45464F)
+            val background = bar?.color ?: palette.paper
+            val a = foreground.luminance()
+            val b = background.luminance()
+            val ratio = (maxOf(a,b) + .05f) / (minOf(a,b) + .05f)
+            assertTrue("$edition $mode device night=$systemNight, navigation button $ratio", ratio >= 3f)
+        }
+    }
+
     @Test fun allThemeRolesHaveReadableForegroundsIncludingCharts() {
         val errors = mutableListOf<String>()
         for (edition in Edition.entries) for (mode in listOf(DisplayMode.LIGHT, DisplayMode.DARK, DisplayMode.BLACK)) {

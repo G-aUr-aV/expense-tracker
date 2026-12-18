@@ -98,10 +98,7 @@ private fun ScenePicker(selected: Edition, choose: (Edition) -> Unit) {
                     Box(Modifier.size(64.dp)
                         .then(if (on) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier)) {
                         Scene(Modifier.fillMaxSize().padding(5.dp).clip(CircleShape), p, thumbnail = true)
-                        if (on) Box(Modifier.align(Alignment.BottomEnd).size(22.dp).background(colors.accent, CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Glyph(R.drawable.ic_check, 15, colors.on)
-                        }
+                        if (on) ThemeCheck(colors, Modifier.align(Alignment.BottomEnd))
                     }
                     Label(edition.label, 13, if (on) colors.accent else colors.text, if (on) 700 else 500, center = true)
                 }

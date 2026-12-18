@@ -60,7 +60,6 @@ fun Payment.icon() = when (method) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun PaymentSheet(m: JournalModel, d: Draft) {
     val book = m.book!!
     val destination = m.panel == Panel.Destination
@@ -77,9 +76,7 @@ fun Payment.icon() = when (method) {
         } else m.choose(value)
         m.back()
     }
-    ModalBottomSheet(onDismissRequest={m.back()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
-        containerColor=colors.surface,contentColor=colors.text,dragHandle=null,
-        shape=RoundedCornerShape(topStart=30.dp,topEnd=30.dp)) {
+    SheetFrame(m, container = colors.surface, handle = null) {
         Column(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(bottom=12.dp)) {
             Box(Modifier.align(Alignment.CenterHorizontally).padding(top=10.dp,bottom=6.dp)
                 .size(40.dp,4.dp).background(colors.rule,CircleShape))

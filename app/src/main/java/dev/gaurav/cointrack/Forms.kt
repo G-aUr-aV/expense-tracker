@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,11 +17,25 @@ import androidx.compose.ui.text.input.KeyboardType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SheetFrame(m: JournalModel, content: @Composable ColumnScope.() -> Unit) {
-    ModalBottomSheet(onDismissRequest = { m.back() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.paper, contentColor = colors.text, shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        dragHandle = { Box(Modifier.padding(top = 14.dp).size(42.dp,4.dp).background(colors.faint, RoundedCornerShape(2.dp))) },
-        content = content)
+internal fun SheetFrame(
+    m: JournalModel,
+    container: Color = colors.paper,
+    handle: @Composable (() -> Unit)? = {
+        Box(Modifier.padding(top = 14.dp).size(42.dp, 4.dp).background(colors.faint, RoundedCornerShape(2.dp)))
+    },
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val buttons = navigationButtonBar()
+    ModalBottomSheet(
+        onDismissRequest = { m.back() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = container, contentColor = colors.text,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), dragHandle = handle
+    ) {
+        // Material sheets live in their own Android window.
+        (LocalView.current.parent as? DialogWindowProvider)?.window?.let { SystemBarIcons(it, buttons) }
+        content()
+    }
 }
 
 @Composable

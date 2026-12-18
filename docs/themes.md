@@ -36,6 +36,12 @@ The palette derives muted text, dividers, containers, pressed states, chart colo
 
 The gallery and welcome screen iterate over the catalog. Theme changes flow through the keypad, controls, sheets, charts, day and year views, wallet, receipts, budget progress, settings, backup and sync screens. The reminder job reads the saved appearance when choosing a notification accent. Android controls how it displays notifications, its own file picker and system launch surfaces. The launcher and startup colors use Coast. Merchant and bank images keep their identifying colors. Exported workbooks and Google Sheets keep a consistent, printable document template across display changes.
 
+### System controls
+
+[SystemBars.kt](../app/src/main/java/dev/gaurav/cointrack/SystemBars.kt) sets icon brightness on the activity and sheet windows. On the Android 15 test image the three navigation buttons kept the device colors when the app was in the opposite mode. The app supplies a contrasting strip under those buttons. The strip uses only the overlap of the [navigation and tappable insets](https://developer.android.com/develop/ui/compose/system/insets), so a gesture area stays in the app palette.
+
+When checking a release, open a dark scene on a light Android 15 device with three-button navigation. Open the payment sheet, check both rows of system icons, then reverse the two modes. Repeat with gesture navigation. Check the rendered result as well as the window flags.
+
 ## Add different artwork
 
 1. Put a pair of 2:1 WebP images in [drawable-nodpi](../app/src/main/res/drawable-nodpi). The bundled images are 1280 × 640. Compose the subject toward the right, with a clear left side for live numbers. Leave room for cropping at the top and bottom. Keep text and controls out of the bitmap.
@@ -59,7 +65,7 @@ From the repository root, follow the [SDK setup](development.md), then run the f
 python3 tools/preview.py
 ```
 
-- **ThemeCatalogTest** checks stable IDs, display modes, fallback behavior, contrast on panels and buttons, and chart and calendar colors.
+- **ThemeCatalogTest** checks stable IDs, display modes, fallback behavior, contrast on panels and buttons, system navigation contrast, and chart and calendar colors.
 - **ArtworkTest** samples the rendered pixels behind text in four layouts. It requires a contrast ratio of 4.5 for normal labels and 3 for large totals. It cycles day and night art twice to exercise cache eviction.
 - **MotionTest** adds and undoes an expense for each scene. It compares the illustration while the animation plays and after it settles, with motion both enabled and reduced. To record the rendered frames, set `COINTRACK_MOTION_FRAMES=1` and use `--rerun`. Each frame advances the Compose clock by 32 ms.
 - **PostcardTest** selects each combination in the real gallery, reopens the saved settings through Room and exercises rapid changes, setup, privacy, compact type and landscape.

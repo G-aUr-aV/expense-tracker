@@ -97,10 +97,15 @@ private fun ThemeTile(edition: Edition, choice: Appearance, choose: () -> Unit) 
         Row(Modifier.padding(horizontal = 11.dp, vertical = 9.dp).heightIn(min = 22.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Label(edition.label, 15, palette.text, 700, Modifier.weight(1f))
-            if (active) Box(Modifier.size(22.dp).background(palette.accent, CircleShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_check, 16, palette.on)
-            }
+            if (active) ThemeCheck(palette)
         }
+    }
+}
+
+@Composable
+internal fun ThemeCheck(palette: Palette, modifier: Modifier = Modifier) {
+    Box(modifier.size(22.dp).background(palette.accent, CircleShape), contentAlignment = Alignment.Center) {
+        Glyph(R.drawable.ic_check, 16, palette.on)
     }
 }
 
