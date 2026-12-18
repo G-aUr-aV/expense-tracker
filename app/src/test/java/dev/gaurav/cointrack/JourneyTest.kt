@@ -364,7 +364,9 @@ class JourneyTest : NativeFlow() {
         await("Save ₹240")
         tap("Save ₹240")
         await("−₹240")
-        ui.runOnIdle { model.queue { receive(intent.getStringExtra(android.content.Intent.EXTRA_TEXT),null) } }
+        // A receipt shared by a second app can put the total above the payee.
+        ui.runOnIdle { model.queue { receive("Today\nTotal paid INR 240.00\nPaid to Udupi Café", null) } }
+        await("Udupi Café")
         await("Save ₹240")
         tap("Save ₹240")
         await("Already recorded?")

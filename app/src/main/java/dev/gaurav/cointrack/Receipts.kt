@@ -14,7 +14,10 @@ data class Receipt(val amount: Long?, val merchant: String, val date: LocalDate?
 
 private val total = Regex("""(?i)(?:grand total|total paid|amount paid|amount debited|amount|\btotal\b|paid|sent|debited)\s*[:=-]?\s*(?:(?:₹|INR|Rs\.?|USD|[$£€])\s*)?([0-9][0-9,]*(?:\.\d{1,2})?)(?![\d.])""")
 private val currencyAmount = Regex("""(?i)(?:₹|INR|Rs\.?|USD|[$£€])\s*([0-9][0-9,]*(?:\.\d{1,2})?)(?![\d.])""")
-private val payee = Regex("""(?im)\b(?:paid to|payment to|merchant|payee|sent to|to)\s*[:=-]?\s*([\p{L}][^\r\n@]{0,78})""")
+// Match whole labels so "Total" and "Today" do not consume the real payee.
+private val payee = Regex("""(?i)\b(?:to|(?:merchant|payee)(?:[ \t]+name)?)\b\s*(?:[:=-]\s*)?([\p{L}][^\r\n@]{0,78})""")
+private val identifier = Regex("""(?i)^(?:id|vpa|upi id|account number)\b\s*(?:[:#=-]|\d|$)""")
+private val payeeSuffix = Regex("""(?i)\s+(?:via|using|from|for|on|at|UPI|INR|Rs\.?|ref|UTR|₹)(?:\s|\d|:|$)""")
 private val reference = Regex("""(?i)\b(?:UPI transaction ID|UPI ref(?:erence)?|UTR|transaction ID|ref(?:erence)?)(?:\s*(?:no\.?|number))?\s*[:#-]?\s*([\da-z-]{6,64})\b""")
 private val datePart = Regex("""(?i)\b(?:\d{1,2}[-/ ](?:\d{1,2}|[a-z]{3,9})[-/ ]\d{4}|\d{4}-\d{2}-\d{2})\b""")
 
@@ -25,9 +28,10 @@ fun parseReceipt(text: String, code: String, today: LocalDate): Receipt {
         ?: currencyAmount.findAll(input).mapNotNull(::readAmount).firstOrNull()
         ?: input.lineSequence().map { it.trim().replace(",", "") }
             .mapNotNull { parseAmount(it,code) }.toList().singleOrNull()
-    val merchant = payee.find(input)?.groupValues?.get(1).orEmpty()
-        .split(Regex("""(?i)\s+(?:via|using|from|for|on|at|UPI|INR|Rs\.?|ref|UTR|₹)(?:\s|\d|:|$)""")).first()
-        .trim(' ','.',',',':','-').takeIf { it.length >= 2 && it.count(Char::isDigit) < 6 }.orEmpty()
+    val merchant = payee.findAll(input).mapNotNull { match ->
+        val name = match.groupValues[1].split(payeeSuffix, limit = 2).first().trim(' ', '.', ',', ':', '-')
+        name.takeIf { it.length >= 2 && !identifier.containsMatchIn(it) && it.count(Char::isDigit) < 6 }
+    }.firstOrNull().orEmpty()
     val date = datePart.find(input)?.value?.let { value ->
         val normalized = value.replace('/','-').replace(' ','-')
         listOf("d-M-uuuu","d-MMM-uuuu","d-MMMM-uuuu","uuuu-MM-dd").firstNotNullOfOrNull {

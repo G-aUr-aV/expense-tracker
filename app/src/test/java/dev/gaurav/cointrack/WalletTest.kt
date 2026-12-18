@@ -131,6 +131,24 @@ class WalletTest {
         assertNull(parseReceipt("UTR 123456789012", "INR",today).amount)
         assertNull(parseReceipt("31/02/2026", "INR",today).date)
     }
+
+    @Test fun receiptHeadingsAndIdentifiersCannotBecomeMerchants() {
+        for (text in listOf(
+            "Total paid INR 240.00\nPaid to Udupi Café",
+            "Today\nPaid ₹240 to Udupi Café via UPI",
+            "Grand total: ₹240\nMerchant name: Udupi Café",
+            "Amount: ₹240\nMerchant ID: SAMPLE\nPayee: Udupi Café",
+            "Paid to\nUdupi Café\nTotal ₹240"
+        )) {
+            val parsed = parseReceipt(text, "INR", today)
+            assertEquals(text, "Udupi Café", parsed.merchant)
+            assertEquals(text, 24000L, parsed.amount)
+        }
+        for (text in listOf("Total: ₹240", "Today\nPaid ₹240", "Merchant ID: SAMPLE", "Merchant ID 123", "Payee VPA: sample@bank")) {
+            assertEquals(text, "", parseReceipt(text, "INR", today).merchant)
+        }
+    }
+
     @Test fun backupCarriesRulesAndOldDataStaysUnassigned() {
         val archive = data(listOf(base.copy(waiting=true))).copy(routines=listOf(visit))
         val pass = "fixture-password".toCharArray()

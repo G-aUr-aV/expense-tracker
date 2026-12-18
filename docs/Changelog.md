@@ -6,6 +6,7 @@
 - Browse a week on Today, enter purchases on a past date and return to today. Use the full keypad on a phone or work side by side in landscape.
 - Jump between months from Year in view. Switch the trend chart to a calendar and open a day. The monthly Recap separates spending from refunds and links categories and merchants back to the ledger.
 - Open account spending from Wallet. Check budget progress per category, use last month’s spending for a limit and undo a budget change.
+- Shared receipts can list the total or a date heading before the payee. Cointrack skips those headings and merchant ID fields when suggesting a name and checking for duplicate expenses.
 - Room schema 4 adds a nullable scene key. Upgrades preserve the previous display mode, wallet and ledger. Old backups and unrecognized scene keys open with Coast.
 - Added native cross-theme rendering, contrast and motion checks and an offline visual comparison.
 
