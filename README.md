@@ -4,6 +4,7 @@
 
 [![Android checks](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml/badge.svg?branch=main&event=push)](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/android.yml)
 [![CodeQL](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/G-aUr-aV/expense-tracker/actions/workflows/codeql.yml)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-4B32C3)](https://deepwiki.com/G-aUr-aV/expense-tracker)
 
 Cointrack is an offline-first expense tracker for Android 8.0 and newer. Type the amount and save. Check a day, compare months or open a purchase to correct it. No account is required.
 
