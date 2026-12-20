@@ -33,7 +33,7 @@ configurations.named("androidLintTool") { extendsFrom(lintTools.get()) }
 
 dependencies {
     add(lintTools.name, platform("org.bouncycastle:bc-jdk18on-bom:1.85"))
-    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("com.google.android.gms:play-services-auth:21.4.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
@@ -56,7 +56,7 @@ dependencies {
     }
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    testImplementation(platform("androidx.compose:compose-bom:2026.12.00"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
 }
 ksp { arg("room.schemaLocation", file("schemas").path) }
